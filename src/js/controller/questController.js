@@ -514,7 +514,7 @@ export function wireEvents() {
 
 async function ensureAuxDataLoaded() {
   if (app.aux.data) return app.aux.data;
-  const res = await fetch(AUX_JSON_PATH, { cache: "force-cache" });
+  const res = await fetch(AUX_JSON_PATH);
   const json = await res.json();
   app.aux.data = json || {};
   app.aux.letterToRows = buildLetterToRows(json);
@@ -525,7 +525,7 @@ async function ensureAuxDataLoaded() {
 // 相近字形辨析 is a supplementary hint: aux mode still works without it
 async function loadSimilarFormGroups() {
   try {
-    const res = await fetch(SIMILAR_FORMS_JSON_PATH, { cache: "force-cache" });
+    const res = await fetch(SIMILAR_FORMS_JSON_PATH);
     const groups = await res.json();
     return Array.isArray(groups) ? groups : [];
   } catch (e) {
