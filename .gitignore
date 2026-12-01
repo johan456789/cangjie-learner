@@ -142,3 +142,5 @@ dist
 .svelte-kit
 
 # End of https://www.toptal.com/developers/gitignore/api/node
+# Built during deploy by experiment/bundle_auxiliary_svgs.py
+experiment/auxiliary_svgs.json

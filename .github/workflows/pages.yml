@@ -23,6 +23,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Stage site files
         run: |
+          python3 experiment/bundle_auxiliary_svgs.py
           mkdir -p _site/experiment
           cp keyExercise.html _site/index.html
           cp keyExercise.css _site/
