@@ -1,6 +1,7 @@
 // Quest bar view: renders radical + mapped labels and applies indicators
 
 import { CLASSES, SELECTORS } from "../constants.js";
+import { auxSvgUrl } from "./auxSvgSource.js";
 
 let dom = null;
 const prevState = {
@@ -19,7 +20,7 @@ function ensureDomCache() {
 
 /**
  * renderQuestCharacter
- * @param {{radical:string, mappedLabels:string[], isRadicalMode:boolean, isAuxMode?:boolean, auxZiliFile?:string, auxBasePath?:string}} args
+ * @param {{radical:string, mappedLabels:string[], isRadicalMode:boolean, isAuxMode?:boolean, auxZiliFile?:string}} args
  */
 export function renderQuestCharacter(args) {
   ensureDomCache();
@@ -28,7 +29,6 @@ export function renderQuestCharacter(args) {
   const isRadicalMode = !!(args && args.isRadicalMode);
   const isAuxMode = !!(args && args.isAuxMode);
   const auxZiliFile = args && args.auxZiliFile;
-  const auxBasePath = (args && args.auxBasePath) || "";
 
   if (!dom.container || !dom.slots || dom.slots.length === 0) return;
   if (dom.slots[0]) {
@@ -39,7 +39,7 @@ export function renderQuestCharacter(args) {
       const img = document.createElement("img");
       img.alt = auxZiliFile;
       img.decoding = "async";
-      img.src = auxBasePath + auxZiliFile;
+      img.src = auxSvgUrl(auxZiliFile);
       slot.appendChild(img);
     } else {
       // Non-aux: render radical text glyph

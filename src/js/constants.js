@@ -53,6 +53,8 @@ export const STORAGE_KEYS = {
 // Aux data locations
 export const AUX_BASE_PATH = "experiment/輔助字形/";
 export const AUX_JSON_PATH = "experiment/auxiliary_forms.json";
+// Built by experiment/bundle_auxiliary_svgs.py during deploy
+export const AUX_SVG_BUNDLE_PATH = "experiment/auxiliary_svgs.json";
 export const SIMILAR_FORMS_JSON_PATH = "experiment/similar_forms.json";
 
 // UI text for 相近字形辨析 (shown when a similar-looking form's key is pressed)

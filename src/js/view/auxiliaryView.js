@@ -1,11 +1,7 @@
 // Auxiliary view: renders panel with fuzhu strip and explanation
 
-import {
-  SELECTORS,
-  CLASSES,
-  AUX_BASE_PATH,
-  SIMILAR_FORMS_TEXT,
-} from "../constants.js";
+import { SELECTORS, CLASSES, SIMILAR_FORMS_TEXT } from "../constants.js";
+import { auxSvgUrl } from "./auxSvgSource.js";
 
 let dom = null;
 
@@ -52,9 +48,8 @@ export function setAuxPanelVisible(show) {
  *
  * @param {HTMLElement} container
  * @param {string} wikitext
- * @param {string} basePath
  */
-function renderShuoMingWikitext(container, wikitext, basePath) {
+function renderShuoMingWikitext(container, wikitext) {
   if (!container) return;
   const text = typeof wikitext === "string" ? wikitext : "";
 
@@ -87,7 +82,7 @@ function renderShuoMingWikitext(container, wikitext, basePath) {
     img.alt = fileName || "svg";
     img.decoding = "async";
     img.referrerPolicy = "no-referrer";
-    img.src = (basePath || "") + fileName;
+    img.src = auxSvgUrl(fileName);
 
     // Try to read a size like 22px from options; default to 1em height
     let heightPx = null;
@@ -137,7 +132,7 @@ function renderSimilarForms(container, rows) {
       img.alt = row.shape.file;
       img.decoding = "async";
       img.referrerPolicy = "no-referrer";
-      img.src = AUX_BASE_PATH + row.shape.file;
+      img.src = auxSvgUrl(row.shape.file);
       shape.appendChild(img);
     } else {
       shape.textContent = row.shape?.text ?? "";
@@ -152,7 +147,7 @@ function renderSimilarForms(container, rows) {
 
     const note = document.createElement("div");
     note.className = CLASSES.similarFormNote;
-    renderShuoMingWikitext(note, row.shuoMing, AUX_BASE_PATH);
+    renderShuoMingWikitext(note, row.shuoMing);
 
     item.append(shape, role, note);
     container.appendChild(item);
@@ -182,14 +177,14 @@ export function applyAuxDetails(args) {
       img.alt = files[i];
       img.decoding = "async";
       img.referrerPolicy = "no-referrer";
-      img.src = AUX_BASE_PATH + files[i];
+      img.src = auxSvgUrl(files[i]);
       wrapper.appendChild(img);
       dom.strip.appendChild(wrapper);
     }
   }
 
   if (dom.explanation) {
-    renderShuoMingWikitext(dom.explanation, html, AUX_BASE_PATH);
+    renderShuoMingWikitext(dom.explanation, html);
   }
 
   if (dom.similarForms) {

@@ -70,7 +70,7 @@ suite("auxiliaryView", () => {
     const items = strip.querySelectorAll(".fuzhu-item");
     expect(items.length).toBe(3);
     expect(items[1].classList.contains("current")).toBe(true);
-    // imgs use AUX_BASE_PATH + file; just assert alt attribute and src suffix
+    // no SVG bundle loaded, so imgs fall back to AUX_BASE_PATH + file
     const img0 = items[0].querySelector("img");
     expect(img0.getAttribute("alt")).toBe("a.svg");
     expect(img0.getAttribute("src")).toMatch(/a\.svg$/);

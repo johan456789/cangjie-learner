@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 const suite = typeof document === "undefined" ? describe.skip : describe;
-import { CLASSES, SELECTORS } from "../../src/js/constants.js";
+import { AUX_BASE_PATH, CLASSES, SELECTORS } from "../../src/js/constants.js";
 import {
   renderQuestCharacter,
   applyQuestIndicators,
@@ -60,17 +60,16 @@ suite("questBarView", () => {
 
   it("renderQuestCharacter aux mode renders image", () => {
     const file = "aux.svg";
-    const base = "base/";
     renderQuestCharacter({
       isAuxMode: true,
       auxZiliFile: file,
-      auxBasePath: base,
     });
 
     const first = document.querySelector(SELECTORS.questAlphabet).children[0];
     const img = first.querySelector("img");
     expect(img).toBeTruthy();
-    expect(img.getAttribute("src")).toBe(base + file);
+    // No SVG bundle loaded, so the image falls back to the individual file
+    expect(img.getAttribute("src")).toBe(AUX_BASE_PATH + file);
     expect(img.getAttribute("alt")).toBe(file);
   });
 

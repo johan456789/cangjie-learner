@@ -6,7 +6,7 @@ import {
   TIMINGS,
   RADICAL_POOLS,
   AUX_JSON_PATH,
-  AUX_BASE_PATH,
+  AUX_SVG_BUNDLE_PATH,
   SIMILAR_FORMS_JSON_PATH,
 } from "../constants.js";
 import { findSimilarFormsComparison } from "../state/similarForms.js";
@@ -32,6 +32,7 @@ import {
   applyAuxDetails,
   setAuxPanelVisible,
 } from "../view/auxiliaryView.js";
+import { setAuxSvgBundle } from "../view/auxSvgSource.js";
 import {
   registerCharacters as registerQuestCharacters,
   adjustByOutcome,
@@ -514,12 +515,23 @@ export function wireEvents() {
 
 async function ensureAuxDataLoaded() {
   if (app.aux.data) return app.aux.data;
-  const res = await fetch(AUX_JSON_PATH);
-  const json = await res.json();
+  const [json] = await Promise.all([
+    fetch(AUX_JSON_PATH).then((res) => res.json()),
+    loadAuxSvgBundle(),
+  ]);
   app.aux.data = json || {};
   app.aux.letterToRows = buildLetterToRows(json);
   app.aux.similarFormGroups = await loadSimilarFormGroups();
   return app.aux.data;
+}
+
+// The SVG bundle is built at deploy time; without it (e.g. local dev) the
+// images are fetched one file at a time instead
+async function loadAuxSvgBundle() {
+  try {
+    const res = await fetch(AUX_SVG_BUNDLE_PATH);
+    if (res.ok) setAuxSvgBundle(await res.json());
+  } catch (e) {}
 }
 
 // 相近字形辨析 is a supplementary hint: aux mode still works without it
@@ -760,7 +772,6 @@ function selectAndRenderNextAux() {
     isRadicalMode: true,
     isAuxMode: true,
     auxZiliFile: detail.ziliFile,
-    auxBasePath: AUX_BASE_PATH,
   });
   // Hide aux panel by default on fresh pick
   try {
