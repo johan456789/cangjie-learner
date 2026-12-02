@@ -153,10 +153,15 @@ function renderMatrix(container, matrix, labels) {
   );
 }
 
-const timeFormat = new Intl.DateTimeFormat("zh-TW", {
-  dateStyle: "short",
-  timeStyle: "short",
-});
+// Local time as YYYY-MM-DD HH:MM
+function formatTimestamp(timestamp) {
+  const date = new Date(timestamp);
+  const pad = (n) => String(n).padStart(2, "0");
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}`
+  );
+}
 
 function renderAuxShape(file) {
   if (!file) return [];
@@ -194,9 +199,7 @@ function renderConfusionEntries(section, log, expected, typed, labels) {
     ...entries.map((entry) =>
       createElement("tr", {}, [
         createElement("td", {
-          textContent: entry.timestamp
-            ? timeFormat.format(entry.timestamp)
-            : "",
+          textContent: entry.timestamp ? formatTimestamp(entry.timestamp) : "",
         }),
         createElement("td", {
           textContent: STATS_TEXT.modeNames[entry.mode] || entry.mode,
