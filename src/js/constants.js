@@ -27,6 +27,9 @@ export const CLASSES = {
   matrixCorner: "matrix-corner",
   matrixCorrect: "matrix-correct",
   matrixWrong: "matrix-wrong",
+  matrixCellButton: "matrix-cell-button",
+  entryShape: "entry-shape",
+  entryGlyph: "entry-glyph",
 };
 
 // DOM selectors used by views/controllers
@@ -48,6 +51,8 @@ export const SELECTORS = {
   statsMatrix: ".confusion-matrix",
   statsEmpty: ".stats-empty",
   statsClearBtn: ".stats-clear",
+  confusionEntries: ".confusion-entries",
+  confusionEntriesTitle: "#confusionEntriesTitle",
 };
 
 // UI text for the stats dialog
@@ -59,6 +64,8 @@ export const STATS_TEXT = {
   noConfusions: "還沒有按錯的紀錄",
   noMatrixData: "在字根或輔助字形模式練習後，這裡會顯示混淆矩陣",
   matrixCorner: "正確＼按下",
+  entriesTitle: (expected, typed, count) =>
+    `${expected} 按成 ${typed}：${count} 次，由新到舊`,
   clearConfirm: "確定要清除所有練習紀錄嗎？",
 };
 

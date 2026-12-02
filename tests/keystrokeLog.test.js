@@ -6,6 +6,7 @@ import {
   buildConfusionMatrix,
   summarizeAccuracy,
   findTopConfusions,
+  findConfusionEntries,
   MAX_LOG_ENTRIES,
   CANGJIE_KEYS,
 } from "../src/js/state/keystrokeLog.js";
@@ -93,6 +94,21 @@ describe("keystrokeLog", () => {
       { expected: "a", typed: "b", count: 2, share: 0.5 },
       { expected: "d", typed: "e", count: 1, share: 1 },
     ]);
+  });
+
+  it("lists the keystrokes behind a matrix cell, newest first", () => {
+    recordKeystroke(
+      keystroke({ typed: "b", quest: "first", isCorrect: false }),
+    );
+    recordKeystroke(keystroke());
+    recordKeystroke(
+      keystroke({ mode: "char", typed: "b", quest: "char", isCorrect: false }),
+    );
+    recordKeystroke(
+      keystroke({ typed: "b", quest: "second", isCorrect: false }),
+    );
+    const entries = findConfusionEntries(getKeystrokeLog(), "a", "b");
+    expect(entries.map((entry) => entry.quest)).toEqual(["second", "first"]);
   });
 
   it("can include other modes", () => {

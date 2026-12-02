@@ -5,8 +5,10 @@ import {
   buildConfusionMatrix,
   summarizeAccuracy,
   findTopConfusions,
+  findConfusionEntries,
   CANGJIE_KEYS,
 } from "../state/keystrokeLog.js";
+import { auxSvgUrl } from "./auxSvgSource.js";
 
 const MODE_ORDER = ["radical", "aux", "char"];
 
@@ -107,23 +109,36 @@ function renderMatrix(container, matrix, labels) {
       }),
       ...CANGJIE_KEYS.map((typed) => {
         const count = row[typed];
-        const cell = createElement("td", {
-          textContent: count > 0 ? String(count) : "",
-        });
-        if (count > 0) {
-          const share = count / rowTotal;
-          cell.style.setProperty("--share", share.toFixed(3));
-          // Dark shades need light text to stay readable
-          if (share > 0.55) cell.style.color = "white";
-          cell.classList.add(
-            typed === expected ? CLASSES.matrixCorrect : CLASSES.matrixWrong,
-          );
-          cell.title = STATS_TEXT.confusionLine(
-            formatKey(expected, labels),
-            formatKey(typed, labels),
-            count,
-            formatPercent(share),
-          );
+        const cell = createElement("td");
+        if (count === 0) return cell;
+        const share = count / rowTotal;
+        const isCorrect = typed === expected;
+        cell.style.setProperty("--share", share.toFixed(3));
+        // Dark shades need light text to stay readable
+        if (share > 0.55) cell.style.color = "white";
+        cell.classList.add(
+          isCorrect ? CLASSES.matrixCorrect : CLASSES.matrixWrong,
+        );
+        cell.title = STATS_TEXT.confusionLine(
+          formatKey(expected, labels),
+          formatKey(typed, labels),
+          count,
+          formatPercent(share),
+        );
+        if (isCorrect) {
+          cell.textContent = String(count);
+        } else {
+          // Wrong cells open the list of the keystrokes behind them
+          const button = createElement("button", {
+            type: "button",
+            className: CLASSES.matrixCellButton,
+            textContent: String(count),
+          });
+          button.dataset.expected = expected;
+          button.dataset.typed = typed;
+          button.setAttribute("aria-pressed", "false");
+          button.setAttribute("aria-label", cell.title);
+          cell.append(button);
         }
         return cell;
       }),
@@ -136,6 +151,88 @@ function renderMatrix(container, matrix, labels) {
       createElement("tbody", {}, bodyRows),
     ]),
   );
+}
+
+const timeFormat = new Intl.DateTimeFormat("zh-TW", {
+  dateStyle: "short",
+  timeStyle: "short",
+});
+
+function renderAuxShape(file) {
+  if (!file) return [];
+  return [
+    createElement("img", {
+      className: CLASSES.entryShape,
+      src: auxSvgUrl(file),
+      alt: file,
+      decoding: "async",
+    }),
+  ];
+}
+
+// The quest as the learner saw it: a radical glyph, or the 輔助字形 image
+function renderQuestCell(entry) {
+  if (entry.mode === "aux") {
+    return createElement("td", {}, renderAuxShape(entry.quest));
+  }
+  return createElement("td", {
+    className: CLASSES.entryGlyph,
+    textContent: entry.quest || "",
+  });
+}
+
+function renderConfusionEntries(section, log, expected, typed, labels) {
+  const entries = findConfusionEntries(log, expected, typed);
+  const title = section.querySelector(SELECTORS.confusionEntriesTitle);
+  const body = section.querySelector("tbody");
+  title.textContent = STATS_TEXT.entriesTitle(
+    formatKey(expected, labels),
+    formatKey(typed, labels),
+    entries.length,
+  );
+  body.replaceChildren(
+    ...entries.map((entry) =>
+      createElement("tr", {}, [
+        createElement("td", {
+          textContent: entry.timestamp
+            ? timeFormat.format(entry.timestamp)
+            : "",
+        }),
+        createElement("td", {
+          textContent: STATS_TEXT.modeNames[entry.mode] || entry.mode,
+        }),
+        renderQuestCell(entry),
+        createElement("td", {}, renderAuxShape(entry.auxForm)),
+      ]),
+    ),
+  );
+  section.hidden = false;
+}
+
+function bindMatrixClicks(dialog, log, labels) {
+  const matrixWrapper = dialog.querySelector(SELECTORS.statsMatrix);
+  const section = dialog.querySelector(SELECTORS.confusionEntries);
+  if (!matrixWrapper || !section) return;
+  section.hidden = true;
+  // Property handler so re-rendering replaces it instead of stacking
+  matrixWrapper.onclick = (event) => {
+    const button = event.target.closest(`.${CLASSES.matrixCellButton}`);
+    if (!button) return;
+    const wasPressed = button.getAttribute("aria-pressed") === "true";
+    for (const pressed of matrixWrapper.querySelectorAll(
+      '[aria-pressed="true"]',
+    )) {
+      pressed.setAttribute("aria-pressed", "false");
+    }
+    if (wasPressed) {
+      section.hidden = true;
+      return;
+    }
+    button.setAttribute("aria-pressed", "true");
+    const { expected, typed } = button.dataset;
+    renderConfusionEntries(section, log, expected, typed, labels);
+    section.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
 }
 
 /**
@@ -156,4 +253,5 @@ export function renderStats(labels) {
   if (summary) renderSummary(summary, summarizeAccuracy(log));
   if (topList) renderTopConfusions(topList, findTopConfusions(matrix), labels);
   if (matrixWrapper) renderMatrix(matrixWrapper, matrix, labels);
+  bindMatrixClicks(dialog, log, labels);
 }

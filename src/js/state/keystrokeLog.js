@@ -99,6 +99,31 @@ export function buildConfusionMatrix(
 }
 
 /**
+ * Keystrokes behind one confusion matrix cell, newest first.
+ * @param {Object[]} log
+ * @param {string} expected
+ * @param {string} typed
+ * @param {{modes?: string[]}} [options]
+ * @returns {Object[]}
+ */
+export function findConfusionEntries(
+  log,
+  expected,
+  typed,
+  { modes = CONFUSION_MATRIX_MODES } = {},
+) {
+  return log
+    .filter(
+      (entry) =>
+        entry &&
+        modes.includes(entry.mode) &&
+        entry.expected === expected &&
+        entry.typed === typed,
+    )
+    .reverse();
+}
+
+/**
  * Keystroke and correct counts per mode.
  * @param {Object[]} [log]
  * @returns {Object<string, {total:number, correct:number}>}

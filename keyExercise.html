@@ -71,8 +71,17 @@
   <h2>最常按錯</h2>
   <ol class="stats-top-confusions"></ol>
   <h2 id="confusionMatrixTitle">混淆矩陣（字根、輔助字形）</h2>
-  <p class="stats-hint">每列是正確的字根，每欄是實際按下的鍵。顏色越深，代表該字根的按鍵中這一格佔比越高。</p>
+  <p class="stats-hint">每列是正確的字根，每欄是實際按下的鍵。顏色越深，代表該字根的按鍵中這一格佔比越高。點紅色格子可查看那些按錯的紀錄。</p>
   <div class="confusion-matrix" tabindex="0" role="region" aria-labelledby="confusionMatrixTitle"></div>
+  <section class="confusion-entries" aria-labelledby="confusionEntriesTitle" hidden>
+    <h2 id="confusionEntriesTitle"></h2>
+    <table>
+      <thead>
+        <tr><th scope="col">時間</th><th scope="col">模式</th><th scope="col">題目</th><th scope="col">所屬輔助字形</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
   <div class="stats-actions">
     <button type="button" class="stats-clear">清除紀錄</button>
   </div>
