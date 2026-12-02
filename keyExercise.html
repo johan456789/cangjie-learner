@@ -58,7 +58,25 @@
   </select>
   <button id="toggleVisibilityBtn">隱藏鍵盤</button>
   <button id="toggleLayout">英文鍵盤</button>
+  <button id="openStatsBtn" type="button">統計</button>
 </div>
+
+<dialog id="statsDialog" closedby="any" aria-labelledby="statsTitle">
+  <form method="dialog" class="stats-header">
+    <h1 id="statsTitle">練習統計</h1>
+    <button value="close" autofocus>關閉</button>
+  </form>
+  <p class="stats-empty">還沒有練習紀錄。</p>
+  <div class="stats-summary"></div>
+  <h2>最常按錯</h2>
+  <ol class="stats-top-confusions"></ol>
+  <h2 id="confusionMatrixTitle">混淆矩陣（字根、輔助字形）</h2>
+  <p class="stats-hint">每列是正確的字根，每欄是實際按下的鍵。顏色越深，代表該字根的按鍵中這一格佔比越高。</p>
+  <div class="confusion-matrix" tabindex="0" role="region" aria-labelledby="confusionMatrixTitle"></div>
+  <div class="stats-actions">
+    <button type="button" class="stats-clear">清除紀錄</button>
+  </div>
+</dialog>
 
 <div id="keyboardMap">
   <div>

@@ -4,6 +4,8 @@ import {
   getKeystrokeLog,
   clearKeystrokeLog,
   buildConfusionMatrix,
+  summarizeAccuracy,
+  findTopConfusions,
   MAX_LOG_ENTRIES,
   CANGJIE_KEYS,
 } from "../src/js/state/keystrokeLog.js";
@@ -66,6 +68,31 @@ describe("keystrokeLog", () => {
     expect(matrix.a.a).toBe(1);
     expect(matrix.a.b).toBe(2);
     expect(matrix.a.c).toBe(0);
+  });
+
+  it("summarizes accuracy per mode", () => {
+    recordKeystroke(keystroke());
+    recordKeystroke(keystroke({ typed: "b", isCorrect: false }));
+    recordKeystroke(keystroke({ mode: "char" }));
+    expect(summarizeAccuracy()).toEqual({
+      radical: { total: 2, correct: 1 },
+      char: { total: 1, correct: 1 },
+    });
+  });
+
+  it("finds the most frequent confusions with their share", () => {
+    recordKeystroke(keystroke());
+    recordKeystroke(keystroke({ typed: "b", isCorrect: false }));
+    recordKeystroke(keystroke({ typed: "b", isCorrect: false }));
+    recordKeystroke(keystroke({ typed: "c", isCorrect: false }));
+    recordKeystroke(
+      keystroke({ expected: "d", typed: "e", code: "d", isCorrect: false }),
+    );
+    const top = findTopConfusions(buildConfusionMatrix(), 2);
+    expect(top).toEqual([
+      { expected: "a", typed: "b", count: 2, share: 0.5 },
+      { expected: "d", typed: "e", count: 1, share: 1 },
+    ]);
   });
 
   it("can include other modes", () => {

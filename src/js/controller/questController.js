@@ -8,6 +8,7 @@ import {
   AUX_JSON_PATH,
   AUX_SVG_BUNDLE_PATH,
   SIMILAR_FORMS_JSON_PATH,
+  STATS_TEXT,
 } from "../constants.js";
 import { findSimilarFormsComparison } from "../state/similarForms.js";
 import {
@@ -39,7 +40,8 @@ import {
   weightedPickAvoidRepeat,
   pickWeightedCharacter,
 } from "../state/questWeights.js";
-import { recordKeystroke } from "../state/keystrokeLog.js";
+import { recordKeystroke, clearKeystrokeLog } from "../state/keystrokeLog.js";
+import { renderStats } from "../view/statsView.js";
 
 const constants = {
   CLASSES: CLASSES,
@@ -511,6 +513,37 @@ export function wireEvents() {
       syncVisibilityState();
       if (inputEl) inputEl.focus();
     });
+  }
+
+  const openStatsBtn = document.querySelector(SEL.openStatsBtn);
+  const statsDialog = document.querySelector(SEL.statsDialog);
+  if (openStatsBtn && statsDialog) {
+    openStatsBtn.addEventListener("click", () => {
+      renderStats(app.originalLabels);
+      statsDialog.showModal();
+    });
+    statsDialog
+      .querySelector(SEL.statsClearBtn)
+      ?.addEventListener("click", () => {
+        if (!window.confirm(STATS_TEXT.clearConfirm)) return;
+        clearKeystrokeLog();
+        renderStats(app.originalLabels);
+      });
+    // Back to typing once the stats are closed
+    statsDialog.addEventListener("close", () => inputEl?.focus());
+    // closedby="any" is unsupported in Safari: close on backdrop clicks there
+    if (!("closedBy" in HTMLDialogElement.prototype)) {
+      statsDialog.addEventListener("click", (event) => {
+        if (event.target !== statsDialog) return;
+        const rect = statsDialog.getBoundingClientRect();
+        const isInside =
+          rect.top <= event.clientY &&
+          event.clientY <= rect.bottom &&
+          rect.left <= event.clientX &&
+          event.clientX <= rect.right;
+        if (!isInside) statsDialog.close();
+      });
+    }
   }
 
   // Overlay handling

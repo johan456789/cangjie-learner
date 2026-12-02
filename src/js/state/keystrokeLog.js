@@ -98,3 +98,38 @@ export function buildConfusionMatrix(
   return counts;
 }
 
+/**
+ * Keystroke and correct counts per mode.
+ * @param {Object[]} [log]
+ * @returns {Object<string, {total:number, correct:number}>}
+ */
+export function summarizeAccuracy(log = getKeystrokeLog()) {
+  const summary = {};
+  for (const entry of log) {
+    if (!entry || !entry.mode) continue;
+    summary[entry.mode] ??= { total: 0, correct: 0 };
+    summary[entry.mode].total += 1;
+    if (entry.isCorrect) summary[entry.mode].correct += 1;
+  }
+  return summary;
+}
+
+/**
+ * Most frequent wrong keys, most common first.
+ * share is the fraction of all presses for that expected key.
+ * @param {Object<string, Object<string, number>>} matrix from buildConfusionMatrix
+ * @param {number} [limit]
+ * @returns {{expected:string, typed:string, count:number, share:number}[]}
+ */
+export function findTopConfusions(matrix, limit = 10) {
+  const confusions = [];
+  for (const [expected, row] of Object.entries(matrix)) {
+    const rowTotal = Object.values(row).reduce((sum, n) => sum + n, 0);
+    for (const [typed, count] of Object.entries(row)) {
+      if (typed === expected || count === 0) continue;
+      confusions.push({ expected, typed, count, share: count / rowTotal });
+    }
+  }
+  confusions.sort((a, b) => b.count - a.count || b.share - a.share);
+  return confusions.slice(0, limit);
+}

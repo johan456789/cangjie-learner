@@ -19,6 +19,14 @@ export const CLASSES = {
   similarFormShape: "similar-form-shape",
   similarFormRole: "similar-form-role",
   similarFormNote: "similar-form-note",
+  statsCard: "stats-card",
+  statsCardLabel: "stats-card-label",
+  statsCardValue: "stats-card-value",
+  statsCardNote: "stats-card-note",
+  statsNone: "stats-none",
+  matrixCorner: "matrix-corner",
+  matrixCorrect: "matrix-correct",
+  matrixWrong: "matrix-wrong",
 };
 
 // DOM selectors used by views/controllers
@@ -33,6 +41,25 @@ export const SELECTORS = {
   categorySelect: "#categorySelect",
   toggleLayout: "#toggleLayout",
   toggleVisibilityBtn: "#toggleVisibilityBtn",
+  openStatsBtn: "#openStatsBtn",
+  statsDialog: "#statsDialog",
+  statsSummary: ".stats-summary",
+  statsTopConfusions: ".stats-top-confusions",
+  statsMatrix: ".confusion-matrix",
+  statsEmpty: ".stats-empty",
+  statsClearBtn: ".stats-clear",
+};
+
+// UI text for the stats dialog
+export const STATS_TEXT = {
+  modeNames: { radical: "字根", aux: "輔助字形", char: "單字" },
+  keystrokeCount: (total) => `${total} 次按鍵`,
+  confusionLine: (expected, typed, count, share) =>
+    `${expected} 按成 ${typed}：${count} 次（${share}）`,
+  noConfusions: "還沒有按錯的紀錄",
+  noMatrixData: "在字根或輔助字形模式練習後，這裡會顯示混淆矩陣",
+  matrixCorner: "正確＼按下",
+  clearConfirm: "確定要清除所有練習紀錄嗎？",
 };
 
 // Valid key regex (only a..y)

@@ -355,3 +355,151 @@ hr {
 	line-height: 1.5;
 	color: #333;
 }
+
+/* ===== Stats dialog ===== */
+
+#statsDialog {
+	--matrix-correct: #2e7d32;
+	--matrix-wrong: #e53935;
+	width: min(60rem, 95vw);
+	max-height: 90vh;
+	padding: 1.5rem;
+	border: none;
+	border-radius: 0.75rem;
+	box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.3);
+	text-align: left;
+}
+
+#statsDialog:modal {
+	overscroll-behavior: contain;
+}
+
+#statsDialog::backdrop {
+	background-color: rgba(0, 0, 0, 0.5);
+	overflow: hidden;
+	overscroll-behavior: contain;
+}
+
+#statsDialog .stats-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 1rem;
+}
+
+#statsDialog h1 {
+	margin: 0;
+	font-size: 1.5rem;
+}
+
+#statsDialog h2 {
+	font-size: 1.1rem;
+	margin: 1.5rem 0 0.5rem;
+}
+
+#statsDialog .stats-hint,
+#statsDialog .stats-empty {
+	color: #555;
+	font-size: 0.9rem;
+}
+
+#statsDialog .stats-summary {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+}
+
+#statsDialog .stats-card {
+	flex: 1 1 8rem;
+	padding: 0.75rem 1rem;
+	border-radius: 0.5rem;
+	background: #f3f4f6;
+}
+
+#statsDialog .stats-card-label,
+#statsDialog .stats-card-note {
+	color: #555;
+	font-size: 0.85rem;
+}
+
+#statsDialog .stats-card-value {
+	font-size: 1.75rem;
+	font-weight: 700;
+}
+
+#statsDialog .stats-top-confusions {
+	margin: 0;
+	padding-left: 1.5rem;
+	line-height: 1.6;
+}
+
+#statsDialog .stats-top-confusions li.stats-none {
+	list-style: none;
+	color: #555;
+}
+
+#statsDialog .confusion-matrix {
+	overflow: auto;
+	max-height: 50vh;
+	border: 1px solid #ddd;
+	border-radius: 0.5rem;
+}
+
+#statsDialog .confusion-matrix > p {
+	margin: 1rem;
+	color: #555;
+}
+
+#statsDialog .confusion-matrix table {
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: 0.85rem;
+}
+
+#statsDialog .confusion-matrix th,
+#statsDialog .confusion-matrix td {
+	min-width: 1.9em;
+	height: 1.9em;
+	padding: 0 0.2em;
+	text-align: center;
+	border-right: 1px solid #eee;
+	border-bottom: 1px solid #eee;
+	background: white;
+	white-space: nowrap;
+}
+
+#statsDialog .confusion-matrix thead th {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	background: #f3f4f6;
+}
+
+#statsDialog .confusion-matrix tbody th {
+	position: sticky;
+	left: 0;
+	background: #f3f4f6;
+}
+
+#statsDialog .confusion-matrix th.matrix-corner {
+	left: 0;
+	z-index: 2;
+	font-weight: normal;
+	color: #555;
+}
+
+/* Shade by the cell's share of presses for that row's expected key */
+#statsDialog .confusion-matrix td.matrix-correct,
+#statsDialog .confusion-matrix td.matrix-wrong {
+	--cell-color: var(--matrix-wrong);
+	background: color-mix(in oklab, var(--cell-color) calc(15% + var(--share) * 75%), white);
+	font-weight: 600;
+}
+
+#statsDialog .confusion-matrix td.matrix-correct {
+	--cell-color: var(--matrix-correct);
+}
+
+#statsDialog .stats-actions {
+	margin-top: 1.5rem;
+}
