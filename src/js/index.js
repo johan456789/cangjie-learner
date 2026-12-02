@@ -1,5 +1,21 @@
 // Single module entry for the app
 import { init, wireEvents, controller } from "./controller/questController.js";
+import {
+  getKeystrokeLog,
+  clearKeystrokeLog,
+  buildConfusionMatrix,
+} from "./state/keystrokeLog.js";
+
+// Console access to the keystroke log, e.g.
+// console.table(CJL.keystrokeLog.confusionMatrix())
+window.CJL = {
+  ...window.CJL,
+  keystrokeLog: {
+    entries: getKeystrokeLog,
+    clear: clearKeystrokeLog,
+    confusionMatrix: buildConfusionMatrix,
+  },
+};
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", function () {

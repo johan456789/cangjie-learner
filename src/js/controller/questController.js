@@ -39,6 +39,7 @@ import {
   weightedPickAvoidRepeat,
   pickWeightedCharacter,
 } from "../state/questWeights.js";
+import { recordKeystroke } from "../state/keystrokeLog.js";
 
 const constants = {
   CLASSES: CLASSES,
@@ -87,6 +88,8 @@ const app = {
   },
   // Track radical-mode round state for per-round weight adjustment
   radicalRound: null,
+  // Input as of the previous check, to spot the key that was just typed
+  lastInput: "",
 };
 
 let debugEnabled = false;
@@ -109,6 +112,56 @@ function applyRoundAdjustment(params) {
     adjustByOutcome(mode, entityId, "right");
     roundState.roundAdjusted = true;
   }
+}
+
+function findRadicalCharForLetter(letter) {
+  const entry = constants.RADICAL_POOLS.all.find(
+    (item) => item.charAt(item.length - 1) === letter
+  );
+  return entry ? entry.charAt(0) : "";
+}
+
+function describeCurrentQuest() {
+  const mode = app.state.mode;
+  const code = app.state.nowCharacter;
+  if (mode === "char") {
+    const entry = app.state.lastPickedCharacter || "";
+    return { quest: entry.charAt(0), code: code };
+  }
+  if (mode === "aux") {
+    const current = app.aux.current || {};
+    return {
+      quest: current.ziliFile || "",
+      code: code,
+      radical: current.radicalChar || "",
+      auxForm: (current.fuzhuFiles || [])[current.fuzhuIndex] || "",
+    };
+  }
+  return { quest: findRadicalCharForLetter(code), code: code };
+}
+
+// Log the key just typed, but only while every key before it is right:
+// after a mistake the rest of the input no longer lines up with the code
+function logTypedKey(previousInput, input, mismatchIndex) {
+  const isSingleKeyAdded =
+    input.length === previousInput.length + 1 &&
+    input.startsWith(previousInput);
+  if (!isSingleKeyAdded) return;
+  const position = input.length - 1;
+  if (mismatchIndex < position) return;
+  const expected = app.state.nowCharacter.charAt(position);
+  if (!expected) return;
+  const typed = input.charAt(position);
+  const mode = app.state.mode;
+  recordKeystroke({
+    mode: mode,
+    category: mode === "char" ? null : app.state.activeCategoryKey,
+    ...describeCurrentQuest(),
+    position: position,
+    expected: expected,
+    typed: typed,
+    isCorrect: typed === expected,
+  });
 }
 
 export function init() {
@@ -230,6 +283,7 @@ export const controller = {
     const mode = app.state.mode;
     const index = stateApi.compareInput(app.state, input);
     const completed = index >= app.state.nowCharacter.length;
+    logTypedKey(app.lastInput, input, index);
     if (mode === "radical") {
       if (
         !app.radicalRound ||
@@ -288,6 +342,8 @@ export const controller = {
       }
     }
 
+    // Radical and aux modes clear the input bar after every key
+    app.lastInput = mode === "char" ? input : "";
     updateIndicators(input);
     return completed;
   },
@@ -297,6 +353,7 @@ export const controller = {
       categoryKey: categoryKey,
     });
     app.state = res.state;
+    app.lastInput = "";
 
     if (app.state.mode === "radical") {
       // Register category letters so totals are accurate, then weighted pick
@@ -337,6 +394,7 @@ export const controller = {
       categoryKey: categoryKey,
     });
     app.state = res.state;
+    app.lastInput = "";
     app.state.activeCategoryKey =
       categoryKey || app.state.activeCategoryKey || "philosophy";
     // Register candidates for this category once per switch

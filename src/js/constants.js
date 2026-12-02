@@ -48,6 +48,7 @@ export const TIMINGS = {
 export const STORAGE_KEYS = {
   totalWeightSuffix: "totalWeight",
   characterListSuffix: "characters",
+  keystrokeLog: "keystrokeLog",
 };
 
 // Aux data locations
