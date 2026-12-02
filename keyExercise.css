@@ -438,9 +438,9 @@ hr {
 	color: #555;
 }
 
+/* Full height: only the dialog scrolls vertically; scroll sideways on narrow screens */
 #statsDialog .confusion-matrix {
-	overflow: auto;
-	max-height: 50vh;
+	overflow-x: auto;
 	border: 1px solid #ddd;
 	border-radius: 0.5rem;
 }
