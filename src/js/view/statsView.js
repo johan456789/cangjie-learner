@@ -73,11 +73,10 @@ function renderTopConfusions(container, confusions, labels) {
 }
 
 function renderMatrix(container, matrix, labels) {
-  // Only rows with data: an all-zero row says nothing
-  const rowKeys = CANGJIE_KEYS.filter((key) =>
+  const hasData = CANGJIE_KEYS.some((key) =>
     Object.values(matrix[key]).some((count) => count > 0),
   );
-  if (rowKeys.length === 0) {
+  if (!hasData) {
     container.replaceChildren(
       createElement("p", { textContent: STATS_TEXT.noMatrixData }),
     );
@@ -99,7 +98,8 @@ function renderMatrix(container, matrix, labels) {
     ),
   ]);
 
-  const bodyRows = rowKeys.map((expected) => {
+  // Every key gets a row, even without data, so the diagonal stays straight
+  const bodyRows = CANGJIE_KEYS.map((expected) => {
     const row = matrix[expected];
     const rowTotal = Object.values(row).reduce((sum, n) => sum + n, 0);
     return createElement("tr", {}, [
