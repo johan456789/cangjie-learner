@@ -29,6 +29,9 @@ div#questAlphabet:not(.ready) {
 
 div#questAlphabet span {
 	font-family: monospace;
+	/* Keep the monospace glyphs from growing the line box, so the row is the
+	   same height empty, in radical mode, and with a full code */
+	line-height: 1;
 }
 
 /* Spacing between slots (the markup has no whitespace between spans, so
