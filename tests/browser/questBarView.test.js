@@ -58,6 +58,24 @@ suite("questBarView", () => {
     }
   });
 
+  it("renderQuestCharacter hides unused code slots and marks the bar ready", () => {
+    renderQuestCharacter({
+      radical: "蕭",
+      mappedLabels: ["廿", "中", "難"],
+      isRadicalMode: false,
+    });
+
+    const container = document.querySelector(SELECTORS.questAlphabet);
+    const slots = container.children;
+    expect(container.classList.contains(CLASSES.ready)).toBe(true);
+    expect([1, 2, 3].map((i) => slots[i].hidden)).toEqual([false, false, false]);
+    expect([4, 5].map((i) => slots[i].hidden)).toEqual([true, true]);
+
+    // Radical mode shows no code at all
+    renderQuestCharacter({ radical: "日", mappedLabels: ["日"], isRadicalMode: true });
+    for (let i = 1; i < slots.length; i++) expect(slots[i].hidden).toBe(true);
+  });
+
   it("renderQuestCharacter aux mode renders image", () => {
     const file = "aux.svg";
     renderQuestCharacter({
