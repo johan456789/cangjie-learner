@@ -61,8 +61,8 @@ export const SELECTORS = {
 export const STATS_TEXT = {
   modeNames: { radical: "字根", aux: "輔助字形", char: "單字" },
   keystrokeCount: (total) => `${total} 次按鍵`,
-  confusionLine: (expected, typed, count, share) =>
-    `${expected} 按成 ${typed}：${count} 次（${share}）`,
+  confusionLine: (expected, typed, count) =>
+    `${expected} 按成 ${typed}：${count} 次`,
   noConfusions: "還沒有按錯的紀錄",
   noMatrixData: "在字根或輔助字形模式練習後，這裡會顯示混淆矩陣",
   matrixCorner: "正確＼按下",

@@ -59,13 +59,12 @@ function renderTopConfusions(container, confusions, labels) {
     return;
   }
   container.replaceChildren(
-    ...confusions.map(({ expected, typed, count, share }) =>
+    ...confusions.map(({ expected, typed, count }) =>
       createElement("li", {
         textContent: STATS_TEXT.confusionLine(
           formatKey(expected, labels),
           formatKey(typed, labels),
           count,
-          formatPercent(share),
         ),
       }),
     ),
@@ -123,7 +122,6 @@ function renderMatrix(container, matrix, labels) {
           formatKey(expected, labels),
           formatKey(typed, labels),
           count,
-          formatPercent(share),
         );
         if (isCorrect) {
           cell.textContent = String(count);
