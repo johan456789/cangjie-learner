@@ -37,7 +37,7 @@
 <hr>
 
 <!-- Visually hidden: it only captures keystrokes; the quest bar shows progress -->
-<textarea id="inputBar" aria-label="倉頡碼輸入" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+<textarea id="inputBar" aria-label="倉頡碼輸入" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
 
 <div id="menu">
   <label for="modeSelect">模式：</label>
@@ -121,6 +121,7 @@
     <span id="key-b" class="finger-left-index">月</span>
     <span id="key-n" class="finger-right-index">弓</span>
     <span id="key-m" class="finger-right-index">一</span>
+    <span id="backspaceKey" class="backspace-key" role="button" aria-label="刪除">⌫</span>
   </div>
 </div>
 

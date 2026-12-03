@@ -110,6 +110,19 @@ div#keyboardMap {
 	width: var(--key-size);
 	height: var(--key-size);
 	line-height: 1;
+	/* Keys are tappable: no double-tap zoom or text selection while tapping */
+	cursor: pointer;
+	touch-action: manipulation;
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-tap-highlight-color: transparent;
+}
+
+div#keyboardMap span.backspace-key {
+	background-color: #ddd;
+	font-size: 0.75em;
+	width: calc(var(--key-size) / 0.75);
+	height: calc(var(--key-size) / 0.75);
 }
 
 /* Finger color groups */

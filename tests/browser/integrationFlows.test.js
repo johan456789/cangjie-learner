@@ -35,7 +35,7 @@ function buildFullFixture() {
       <div class="explanation" aria-hidden="true"></div>
       <div class="similar-forms" aria-hidden="true"></div>
     </section>
-    <textarea id="inputBar" placeholder="請在此輸入英文字母"></textarea>
+    <textarea id="inputBar" inputmode="none"></textarea>
     <div id="menu">
       <label for="modeSelect">模式：</label>
       <select id="modeSelect">
@@ -55,7 +55,7 @@ function buildFullFixture() {
       <button id="toggleVisibilityBtn">隱藏鍵盤</button>
       <button id="toggleLayout">英文鍵盤</button>
     </div>
-    <div id="keyboardMap">${keySpans}</div>
+    <div id="keyboardMap"><div>${keySpans}<span id="backspaceKey">⌫</span></div></div>
     <pre id="character">日a\n月b\n金c\n木d\n水e\n火f\n土g</pre>
   `;
   document.body.appendChild(container);
@@ -201,6 +201,27 @@ suite("Integration Flows (User Scenarios)", () => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
     expect(input.value).toBe("");
+  });
+
+  it("Tapping on-screen keys types into the input, including backspace", async () => {
+    const modeSelect = document.querySelector(SELECTORS.modeSelect);
+    modeSelect.value = "char";
+    modeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    await nextTick();
+    await nextTick();
+
+    const input = focusInput();
+    input.value = "";
+    // No fixture character's code contains z or x, so nothing completes
+    document.querySelector("#key-z").click();
+    document.querySelector("#key-x").click();
+    await nextTick();
+    expect(input.value).toBe("zx");
+    expect(document.querySelector("#key-x").classList.contains(CLASSES.press)).toBe(true);
+
+    document.querySelector(SELECTORS.backspaceKey).click();
+    await nextTick();
+    expect(input.value).toBe("z");
   });
 
   it("Sanity: Keyboard Hints", async () => {

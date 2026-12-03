@@ -43,6 +43,7 @@ export const SELECTORS = {
   auxPanel: "#auxPanel",
   auxSimilarForms: ".similar-forms",
   inputBar: "#inputBar",
+  backspaceKey: "#backspaceKey",
   characterList: "#character",
   modeSelect: "#modeSelect",
   categorySelect: "#categorySelect",
@@ -90,6 +91,9 @@ export const CODE_TOGGLE_TEXT = {
 
 // Cangjie codes are at most 5 keys: one quest bar slot each
 export const MAX_CODE_LENGTH = 5;
+
+// Value passed to the on-screen key tap handler for the backspace key
+export const BACKSPACE_KEY = "backspace";
 
 // Valid key regex (only a..z, checked after lowercasing)
 export const INVALID_KEY_REGEX = /[^a-z]/;
