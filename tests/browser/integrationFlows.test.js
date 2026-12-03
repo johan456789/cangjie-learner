@@ -14,6 +14,7 @@ import {
   TIMINGS,
   AUX_JSON_PATH,
   SIMILAR_FORMS_JSON_PATH,
+  STORAGE_KEYS,
 } from "../../src/js/constants.js";
 
 function buildFullFixture() {
@@ -50,6 +51,7 @@ function buildFullFixture() {
         <option value="human">人體類</option>
         <option value="shape">字形類</option>
       </select>
+      <button id="toggleCodeBtn" type="button" aria-pressed="false">隱藏字碼</button>
       <button id="toggleVisibilityBtn">隱藏鍵盤</button>
       <button id="toggleLayout">英文鍵盤</button>
     </div>
@@ -217,6 +219,65 @@ suite("Integration Flows (User Scenarios)", () => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
     expect(radicalSlot.classList.contains(CLASSES.radicalWrong)).toBe(true);
+  });
+
+  it("Hide code: masks the code and keyboard hint in 單字 mode only", async () => {
+    const modeSelect = document.querySelector(SELECTORS.modeSelect);
+    const toggleCode = document.querySelector(SELECTORS.toggleCodeBtn);
+    modeSelect.value = "char";
+    modeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    await nextTick();
+    await nextTick();
+    expect(toggleCode.disabled).toBe(false);
+
+    const slots = document.querySelector(SELECTORS.questAlphabet).children;
+    const isAnyKeyHinted = () =>
+      document.querySelector(`#keyboardMap .${CLASSES.hint}`) !== null;
+    await waitFor(isAnyKeyHinted);
+    // Every fixture character has a one-key code, e.g. 日a
+    const label = slots[1].textContent;
+    expect(label).toMatch(/^原[a-g]$/);
+
+    toggleCode.click();
+    await waitFor(() => !isAnyKeyHinted());
+    expect(toggleCode.textContent).toBe("顯示字碼");
+    expect(toggleCode.getAttribute("aria-pressed")).toBe("true");
+    expect(slots[1].textContent).toBe("");
+    expect(slots[2].textContent).toBe("");
+
+    // A wrong key past the end of the one-key code must not show the length
+    const input = focusInput();
+    input.value = "zz".replace(/z/g, label === "原a" ? "b" : "a");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await waitFor(() => slots[2].classList.contains(CLASSES.wrong));
+    const typedLabel = label === "原a" ? "原b" : "原a";
+    expect(slots[1].textContent).toBe(typedLabel);
+    expect(slots[2].textContent).toBe(typedLabel);
+    expect(slots[3].textContent).toBe("");
+    expect(slots[3].classList.contains(CLASSES.cursor)).toBe(true);
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect(window.localStorage.getItem(STORAGE_KEYS.isCodeHidden)).toBe("true");
+
+    // Radical mode has no code to hide
+    modeSelect.value = "radical";
+    modeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    await nextTick();
+    await nextTick();
+    expect(toggleCode.disabled).toBe(true);
+
+    modeSelect.value = "char";
+    modeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    await nextTick();
+    await nextTick();
+    expect(toggleCode.disabled).toBe(false);
+    expect(slots[1].textContent).toBe("");
+
+    toggleCode.click();
+    await waitFor(isAnyKeyHinted);
+    expect(toggleCode.textContent).toBe("隱藏字碼");
+    expect(slots[1].textContent).toMatch(/^原[a-g]$/);
   });
 
   it("Sanity: Aux Mode Panel", async () => {

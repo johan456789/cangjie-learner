@@ -112,6 +112,23 @@ export function computeIndicators(state, input) {
 }
 
 /**
+ * maskIndicatorsForHiddenCode: char-mode indicators that do not leak the
+ * code length. Wrong slots and the cursor follow what was typed (capped at
+ * slotCount) instead of stopping at the end of the code.
+ * @param {{right:number[]}} indicators - from computeIndicators
+ * @param {string} input
+ * @param {number} slotCount - code slots on screen
+ * @returns {Object} indicators with wrong, cursorIndex and hintKey replaced
+ */
+export function maskIndicatorsForHiddenCode(indicators, input, slotCount) {
+  const typedCount = Math.min((input || "").length, slotCount);
+  const wrong = [];
+  for (let i = indicators.right.length; i < typedCount; i++) wrong.push(i);
+  const cursorIndex = typedCount < slotCount ? typedCount + 1 : -1;
+  return { ...indicators, wrong, cursorIndex, hintKey: null };
+}
+
+/**
  * setMode
  * @param {Object} state
  * @param {{isRadicalMode:boolean, categoryKey:string}} args

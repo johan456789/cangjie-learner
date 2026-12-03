@@ -9,6 +9,15 @@ const prevState = {
   wrong: [],
   cursorIndex: null,
   radicalWrong: false,
+  typedLabels: [],
+};
+// 隱藏字碼: only the keys typed right are revealed, wrong keys show what was
+// typed and the rest stay blank (the cursor underline marks the next key), so
+// the code length stays secret
+const codeMask = {
+  isCodeHidden: false,
+  isRadicalMode: false,
+  labels: [],
 };
 function ensureDomCache() {
   if (dom) return dom;
@@ -20,7 +29,7 @@ function ensureDomCache() {
 
 /**
  * renderQuestCharacter
- * @param {{radical:string, mappedLabels:string[], isRadicalMode:boolean, isAuxMode?:boolean, auxZiliFile?:string}} args
+ * @param {{radical:string, mappedLabels:string[], isRadicalMode:boolean, isAuxMode?:boolean, auxZiliFile?:string, isCodeHidden?:boolean}} args
  */
 export function renderQuestCharacter(args) {
   ensureDomCache();
@@ -29,6 +38,10 @@ export function renderQuestCharacter(args) {
   const isRadicalMode = !!(args && args.isRadicalMode);
   const isAuxMode = !!(args && args.isAuxMode);
   const auxZiliFile = args && args.auxZiliFile;
+  codeMask.isRadicalMode = isRadicalMode;
+  codeMask.labels = mappedLabels.slice();
+  if (args && typeof args.isCodeHidden === "boolean")
+    codeMask.isCodeHidden = args.isCodeHidden;
 
   if (!dom.container || !dom.slots || dom.slots.length === 0) return;
   if (dom.slots[0]) {
@@ -49,27 +62,60 @@ export function renderQuestCharacter(args) {
     slot.classList.remove(CLASSES.radicalWrong);
   }
 
-  for (let i = 1; i < dom.slots.length; i++) {
-    const el = dom.slots[i];
-    el.classList.remove(CLASSES.right, CLASSES.wrong, CLASSES.cursor);
-    const label = isRadicalMode ? "" : mappedLabels[i - 1] || "";
-    el.textContent = label;
-    // Hide unused slots so short codes stay centered
-    el.hidden = label === "";
-  }
-
-  dom.container.classList.add(CLASSES.ready);
-
   // Reset previous indicator cache when a new character is rendered
   prevState.right = [];
   prevState.wrong = [];
   prevState.cursorIndex = null;
   prevState.radicalWrong = false;
+  prevState.typedLabels = [];
+
+  for (let i = 1; i < dom.slots.length; i++) {
+    dom.slots[i].classList.remove(CLASSES.right, CLASSES.wrong, CLASSES.cursor);
+  }
+  renderCodeLabels();
+  dom.container.classList.add(CLASSES.ready);
+}
+
+/**
+ * setCodeHidden: mask (or unmask) the code of the current character in place
+ * @param {boolean} isCodeHidden
+ */
+export function setCodeHidden(isCodeHidden) {
+  ensureDomCache();
+  codeMask.isCodeHidden = !!isCodeHidden;
+  renderCodeLabels();
+}
+
+// Fill the code slots from the labels, or mask them when the code is hidden
+function renderCodeLabels() {
+  if (!dom || !dom.slots) return;
+  const isMasking = codeMask.isCodeHidden && !codeMask.isRadicalMode;
+  // Reserve room for every slot, since empty slots would collapse
+  dom.container.classList.toggle(
+    CLASSES.fixedCodeSlots,
+    !codeMask.isRadicalMode
+  );
+  const revealed = new Set(prevState.right);
+  const wrong = new Set(prevState.wrong);
+  for (let i = 1; i < dom.slots.length; i++) {
+    const el = dom.slots[i];
+    const codeIndex = i - 1;
+    const label = codeMask.labels[codeIndex] || "";
+    // 單字 mode keeps every slot so toggling 隱藏字碼 never shifts the
+    // layout; the other modes show no code, so their slots are hidden
+    el.hidden = codeMask.isRadicalMode;
+    if (codeMask.isRadicalMode) el.textContent = "";
+    else if (!isMasking || revealed.has(codeIndex)) el.textContent = label;
+    else if (wrong.has(codeIndex))
+      el.textContent = prevState.typedLabels[codeIndex] || "";
+    else el.textContent = "";
+  }
 }
 
 /**
  * applyQuestIndicators
- * @param {{right:number[], wrong:number[], cursorIndex:number, radicalWrong:boolean}} data
+ * @param {{right:number[], wrong:number[], cursorIndex:number, radicalWrong:boolean, typedLabels?:string[]}} data
+ *   typedLabels: the radicals typed so far, shown on wrong slots when hidden
  */
 export function applyQuestIndicators(data) {
   ensureDomCache();
@@ -136,4 +182,7 @@ export function applyQuestIndicators(data) {
   prevState.wrong = wrong.slice();
   prevState.cursorIndex = cursorIndex;
   prevState.radicalWrong = radicalWrong;
+  prevState.typedLabels = (data && data.typedLabels) || [];
+
+  if (codeMask.isCodeHidden) renderCodeLabels();
 }

@@ -62,6 +62,18 @@ div#questAlphabet span.questCharacter img {
 	margin: 0 auto;
 }
 
+/* 單字 mode: every code slot keeps its size, filled or not, so neither the
+   code length nor 隱藏字碼 moves the layout */
+div#questAlphabet.fixed-code-slots span:not(.questCharacter) {
+	display: inline-block;
+	box-sizing: border-box;
+	width: 1em;
+	height: 1.25em;
+	line-height: 1.15em;
+	vertical-align: middle;
+	text-align: center;
+}
+
 div#questAlphabet span.radical-wrong {
 	background-color: rgba(229, 57, 53, 0.5);
 }

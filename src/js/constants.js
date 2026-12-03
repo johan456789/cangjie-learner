@@ -10,6 +10,7 @@ export const CLASSES = {
   cursor: "cursor",
   radicalWrong: "radical-wrong",
   ready: "ready",
+  fixedCodeSlots: "fixed-code-slots",
   hidden: "hidden",
   noFocus: "no-focus",
   current: "current",
@@ -47,6 +48,7 @@ export const SELECTORS = {
   categorySelect: "#categorySelect",
   toggleLayout: "#toggleLayout",
   toggleVisibilityBtn: "#toggleVisibilityBtn",
+  toggleCodeBtn: "#toggleCodeBtn",
   openStatsBtn: "#openStatsBtn",
   statsDialog: "#statsDialog",
   statsSummary: ".stats-summary",
@@ -79,6 +81,16 @@ export const KEYBOARD_SCALE = {
   max: 3,
 };
 
+// UI text for the 隱藏字碼 toggle (單字 mode only)
+export const CODE_TOGGLE_TEXT = {
+  hide: "隱藏字碼",
+  show: "顯示字碼",
+  disabledTitle: "只有單字模式會顯示字碼",
+};
+
+// Cangjie codes are at most 5 keys: one quest bar slot each
+export const MAX_CODE_LENGTH = 5;
+
 // Valid key regex (only a..y)
 export const INVALID_KEY_REGEX = /[^a-y]/;
 
@@ -94,6 +106,7 @@ export const STORAGE_KEYS = {
   characterListSuffix: "characters",
   keystrokeLog: "keystrokeLog",
   keyboardScale: "keyboardScale",
+  isCodeHidden: "isCodeHidden",
 };
 
 // Aux data locations

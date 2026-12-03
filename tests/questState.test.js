@@ -4,6 +4,7 @@ import {
   pickRandomCharacter,
   compareInput,
   computeIndicators,
+  maskIndicatorsForHiddenCode,
   setMode,
 } from "../src/js/state/questState.js";
 
@@ -154,6 +155,40 @@ describe("questState (pure state)", () => {
       expect(next.mode).toBe("aux");
       expect(next.characterArray).toEqual(defaultCharacterArray);
       expect(activePool).toEqual([]);
+    });
+  });
+
+  describe("maskIndicatorsForHiddenCode", () => {
+    beforeEach(() => {
+      state.mode = "char";
+      state.nowCharacter = "ab";
+    });
+    const mask = (input) =>
+      maskIndicatorsForHiddenCode(computeIndicators(state, input), input, 5);
+
+    it("drops the hint and puts the cursor after the typed keys", () => {
+      expect(mask("")).toMatchObject({
+        right: [],
+        wrong: [],
+        cursorIndex: 1,
+        hintKey: null,
+      });
+      expect(mask("a")).toMatchObject({ right: [0], wrong: [], cursorIndex: 2 });
+    });
+
+    it("marks wrong keys past the end of the code", () => {
+      expect(mask("axxx")).toMatchObject({
+        right: [0],
+        wrong: [1, 2, 3],
+        cursorIndex: 5,
+      });
+    });
+
+    it("caps wrong keys and the cursor at the slot count", () => {
+      expect(mask("xxxxxxx")).toMatchObject({
+        wrong: [0, 1, 2, 3, 4],
+        cursorIndex: -1,
+      });
     });
   });
 });

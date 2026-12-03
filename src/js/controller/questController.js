@@ -9,6 +9,9 @@ import {
   AUX_SVG_BUNDLE_PATH,
   SIMILAR_FORMS_JSON_PATH,
   STATS_TEXT,
+  STORAGE_KEYS,
+  CODE_TOGGLE_TEXT,
+  MAX_CODE_LENGTH,
 } from "../constants.js";
 import { findSimilarFormsComparison } from "../state/similarForms.js";
 import {
@@ -16,6 +19,7 @@ import {
   pickRandomCharacter,
   compareInput,
   computeIndicators,
+  maskIndicatorsForHiddenCode,
   setMode as setModeState,
 } from "../state/questState.js";
 import {
@@ -27,6 +31,7 @@ import {
 import {
   renderQuestCharacter,
   applyQuestIndicators,
+  setCodeHidden,
 } from "../view/questBarView.js";
 import {
   renderAuxPanel,
@@ -68,9 +73,28 @@ const keyboardView = {
 };
 
 const questBarView = {
-  renderQuestCharacter: renderQuestCharacter,
+  renderQuestCharacter: (args) =>
+    renderQuestCharacter({ ...args, isCodeHidden: app.isCodeHidden }),
   applyQuestIndicators: applyQuestIndicators,
+  setCodeHidden: setCodeHidden,
 };
+
+function readIsCodeHidden() {
+  try {
+    return window.localStorage.getItem(STORAGE_KEYS.isCodeHidden) === "true";
+  } catch (e) {
+    return false;
+  }
+}
+
+function writeIsCodeHidden(isCodeHidden) {
+  try {
+    window.localStorage.setItem(
+      STORAGE_KEYS.isCodeHidden,
+      String(isCodeHidden)
+    );
+  } catch (e) {}
+}
 
 // Build initial state from DOM source list
 function readDefaultCharacters() {
@@ -83,6 +107,8 @@ const app = {
   state: null,
   originalLabels: null,
   isEnglishLayout: false,
+  // 隱藏字碼: in 單字 mode, mask the code and the keyboard hint
+  isCodeHidden: false,
   aux: {
     data: null, // loaded JSON
     letterToRows: null,
@@ -168,6 +194,7 @@ function logTypedKey(previousInput, input, mismatchIndex) {
 }
 
 export function init() {
+  app.isCodeHidden = readIsCodeHidden();
   const defaults = readDefaultCharacters();
   app.state = stateApi.initializeState({
     defaultCharacterArray: defaults,
@@ -226,7 +253,19 @@ function updateIndicators(input) {
       debugEnabled && typeof performance !== "undefined"
         ? performance.now()
         : 0;
-    const data = stateApi.computeIndicators(app.state, rafState.lastInput);
+    let data = stateApi.computeIndicators(app.state, rafState.lastInput);
+    // A hidden code must not leak through the hinted key or its length
+    if (app.state.mode === "char" && app.isCodeHidden) {
+      data = maskIndicatorsForHiddenCode(
+        data,
+        rafState.lastInput,
+        MAX_CODE_LENGTH
+      );
+      data.typedLabels = mapLabels(
+        rafState.lastInput.slice(0, MAX_CODE_LENGTH),
+        app.originalLabels
+      );
+    }
     const t1 =
       debugEnabled && typeof performance !== "undefined"
         ? performance.now()
@@ -422,6 +461,15 @@ export const controller = {
     } catch (e) {}
     updateIndicators("");
   },
+  setCodeHidden: function (isCodeHidden) {
+    app.isCodeHidden = !!isCodeHidden;
+    writeIsCodeHidden(app.isCodeHidden);
+    questBarView.setCodeHidden(app.isCodeHidden);
+    updateIndicators(app.lastInput);
+  },
+  isCodeHidden: function () {
+    return app.isCodeHidden;
+  },
   isRadical: function () {
     return !!app.state && app.state.mode !== "char";
   },
@@ -449,6 +497,7 @@ export function wireEvents() {
   const categorySelect = document.querySelector(SEL.categorySelect);
   const toggleLayoutBtn = document.querySelector(SEL.toggleLayout);
   const toggleVisibilityBtn = document.querySelector(SEL.toggleVisibilityBtn);
+  const toggleCodeBtn = document.querySelector(SEL.toggleCodeBtn);
   const keyboardEl = document.querySelector(SEL.keyboardMap);
 
   if (inputEl) {
@@ -462,6 +511,26 @@ export function wireEvents() {
       const completed = controller.check(string);
       if (app.state.mode === "aux" || app.state.mode !== "char" || completed)
         this.value = "";
+    });
+  }
+
+  // The code is only shown in 單字 mode, so the toggle is too
+  function syncCodeToggleState() {
+    if (!toggleCodeBtn) return;
+    const isCharMode = app.state.mode === "char";
+    const isCodeHidden = controller.isCodeHidden();
+    toggleCodeBtn.textContent = isCodeHidden
+      ? CODE_TOGGLE_TEXT.show
+      : CODE_TOGGLE_TEXT.hide;
+    toggleCodeBtn.setAttribute("aria-pressed", String(isCodeHidden));
+    toggleCodeBtn.disabled = !isCharMode;
+    toggleCodeBtn.title = isCharMode ? "" : CODE_TOGGLE_TEXT.disabledTitle;
+  }
+  if (toggleCodeBtn) {
+    toggleCodeBtn.addEventListener("click", () => {
+      controller.setCodeHidden(!controller.isCodeHidden());
+      syncCodeToggleState();
+      inputEl?.focus();
     });
   }
 
@@ -479,6 +548,7 @@ export function wireEvents() {
     try {
       setAuxPanelVisible(isAux);
     } catch (e) {}
+    syncCodeToggleState();
     if (inputEl) {
       inputEl.value = "";
       inputEl.focus();

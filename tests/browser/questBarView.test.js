@@ -4,6 +4,7 @@ import { AUX_BASE_PATH, CLASSES, SELECTORS } from "../../src/js/constants.js";
 import {
   renderQuestCharacter,
   applyQuestIndicators,
+  setCodeHidden,
 } from "../../src/js/view/questBarView.js";
 
 function buildQuestFixture(slotCount = 6) {
@@ -35,6 +36,7 @@ suite("questBarView", () => {
   });
   beforeEach(() => {
     resetQuestView();
+    setCodeHidden(false);
   });
 
   it("renderQuestCharacter non-aux renders radical and clears indicators", () => {
@@ -58,7 +60,7 @@ suite("questBarView", () => {
     }
   });
 
-  it("renderQuestCharacter hides unused code slots and marks the bar ready", () => {
+  it("renderQuestCharacter keeps all 單字 code slots, hides radical mode's and marks the bar ready", () => {
     renderQuestCharacter({
       radical: "蕭",
       mappedLabels: ["廿", "中", "難"],
@@ -68,8 +70,9 @@ suite("questBarView", () => {
     const container = document.querySelector(SELECTORS.questAlphabet);
     const slots = container.children;
     expect(container.classList.contains(CLASSES.ready)).toBe(true);
-    expect([1, 2, 3].map((i) => slots[i].hidden)).toEqual([false, false, false]);
-    expect([4, 5].map((i) => slots[i].hidden)).toEqual([true, true]);
+    // Unused slots stay (blank) so 隱藏字碼 cannot shift the layout
+    for (let i = 1; i < slots.length; i++) expect(slots[i].hidden).toBe(false);
+    expect(slots[4].textContent).toBe("");
 
     // Radical mode shows no code at all
     renderQuestCharacter({ radical: "日", mappedLabels: ["日"], isRadicalMode: true });
@@ -130,5 +133,86 @@ suite("questBarView", () => {
 
     // radicalWrong toggled
     expect(slots[0].classList.contains(CLASSES.radicalWrong)).toBe(true);
+  });
+
+  it("hidden code shows right keys, typed wrong keys and blanks", () => {
+    const mappedLabels = ["竹", "手", "木"];
+    renderQuestCharacter({
+      radical: "笨",
+      mappedLabels,
+      isRadicalMode: false,
+      isCodeHidden: true,
+    });
+    const container = document.querySelector(SELECTORS.questAlphabet);
+    const slots = container.children;
+    const texts = () => Array.from(slots, (el) => el.textContent).slice(1);
+    expect(container.classList.contains(CLASSES.fixedCodeSlots)).toBe(true);
+
+    // Nothing typed: all blank, only the cursor shows, whatever the code length
+    applyQuestIndicators({ right: [], wrong: [], cursorIndex: 1 });
+    expect(texts()).toEqual(["", "", "", "", ""]);
+    expect(slots[1].classList.contains(CLASSES.cursor)).toBe(true);
+
+    // First key right, second key wrong: the wrong slot shows what was typed
+    applyQuestIndicators({
+      right: [0],
+      wrong: [1],
+      cursorIndex: 3,
+      typedLabels: ["竹", "難"],
+    });
+    expect(texts()).toEqual(["竹", "難", "", "", ""]);
+    expect(slots[2].classList.contains(CLASSES.wrong)).toBe(true);
+
+    // Wrong keys past the end of the code show up the same way
+    applyQuestIndicators({
+      right: [0],
+      wrong: [1, 2, 3],
+      cursorIndex: 5,
+      typedLabels: ["竹", "難", "日", "日"],
+    });
+    expect(texts()).toEqual(["竹", "難", "日", "日", ""]);
+
+    // Backspace past the right key masks it again
+    applyQuestIndicators({ right: [], wrong: [], cursorIndex: 1 });
+    expect(texts()).toEqual(["", "", "", "", ""]);
+  });
+
+  it("setCodeHidden toggles the mask in place and keeps it for new characters", () => {
+    const mappedLabels = ["竹", "手", "木"];
+    renderQuestCharacter({ radical: "笨", mappedLabels, isRadicalMode: false });
+    const container = document.querySelector(SELECTORS.questAlphabet);
+    const slots = container.children;
+    applyQuestIndicators({ right: [0], wrong: [], cursorIndex: 2 });
+
+    setCodeHidden(true);
+    expect(slots[1].textContent).toBe("竹");
+    expect(slots[2].textContent).toBe("");
+    expect(slots[3].textContent).toBe("");
+
+    renderQuestCharacter({
+      radical: "日",
+      mappedLabels: ["日"],
+      isRadicalMode: false,
+    });
+    applyQuestIndicators({ right: [], wrong: [], cursorIndex: 1 });
+    expect(slots[1].textContent).toBe("");
+
+    setCodeHidden(false);
+    expect(slots[1].textContent).toBe("日");
+    // Shown code keeps the fixed slots too, so toggling does not shift layout
+    expect(container.classList.contains(CLASSES.fixedCodeSlots)).toBe(true);
+  });
+
+  it("hidden code leaves radical mode slots empty", () => {
+    renderQuestCharacter({
+      radical: "日",
+      mappedLabels: ["日"],
+      isRadicalMode: true,
+      isCodeHidden: true,
+    });
+    const slots = document.querySelector(SELECTORS.questAlphabet).children;
+    expect(slots[1].textContent).toBe("");
+    const container = document.querySelector(SELECTORS.questAlphabet);
+    expect(container.classList.contains(CLASSES.fixedCodeSlots)).toBe(false);
   });
 });
