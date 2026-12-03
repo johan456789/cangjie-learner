@@ -23,6 +23,21 @@ export function initializeState(args) {
 }
 
 /**
+ * parseCharacterList: one "字code" entry per line; blank lines (such as the
+ * trailing newline before </pre>) are dropped, since an empty entry would
+ * show as an empty quest
+ * @param {string} text
+ * @returns {string[]}
+ */
+export function parseCharacterList(text) {
+  if (typeof text !== "string") return [];
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+/**
  * pickRandomCharacter
  * @param {Object} state
  * @returns {{state: Object, character: string}}
