@@ -36,7 +36,8 @@
 
 <hr>
 
-<textarea id="inputBar" placeholder="請在此輸入英文字母"></textarea>
+<!-- Visually hidden: it only captures keystrokes; the quest bar shows progress -->
+<textarea id="inputBar" aria-label="倉頡碼輸入" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
 
 <div id="menu">
   <label for="modeSelect">模式：</label>

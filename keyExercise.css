@@ -193,12 +193,19 @@ span.cursor {
 	display: none;
 }
 
+/* Visually hidden but still focusable, so it keeps receiving keystrokes */
 #inputBar {
-	display: block;
-	margin: 0 auto 0.5ex auto;
-	width: 60%;
-	max-width: 40rem;
-	font-size: 1.25em;
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	border: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	opacity: 0;
+	resize: none;
+	/* 16px or larger stops iOS Safari zooming in on focus */
+	font-size: 16px;
 }
 
 hr {
