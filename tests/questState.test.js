@@ -5,8 +5,28 @@ import {
   compareInput,
   computeIndicators,
   maskIndicatorsForHiddenCode,
+  parseCharacterList,
   setMode,
 } from "../src/js/state/questState.js";
+
+describe("parseCharacterList", () => {
+  it("drops blank lines, including the trailing newline before </pre>", () => {
+    expect(parseCharacterList("一m\n三mmm\n\n龍ybysp\n")).toEqual([
+      "一m",
+      "三mmm",
+      "龍ybysp",
+    ]);
+  });
+
+  it("trims stray whitespace and CRLF line endings", () => {
+    expect(parseCharacterList("  中l\r\n人o  \r\n   \n")).toEqual(["中l", "人o"]);
+  });
+
+  it("returns an empty list for missing text", () => {
+    expect(parseCharacterList("")).toEqual([]);
+    expect(parseCharacterList(undefined)).toEqual([]);
+  });
+});
 
 describe("questState (pure state)", () => {
   const defaultCharacterArray = ["abc", "xyz", "foo"];

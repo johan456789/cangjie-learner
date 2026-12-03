@@ -21,6 +21,7 @@ import {
   compareInput,
   computeIndicators,
   maskIndicatorsForHiddenCode,
+  parseCharacterList,
   setMode as setModeState,
 } from "../state/questState.js";
 import {
@@ -105,8 +106,7 @@ function writeIsCodeHidden(isCodeHidden) {
 // Build initial state from DOM source list
 function readDefaultCharacters() {
   const el = document.querySelector(constants.SELECTORS.characterList);
-  const lines = el ? el.textContent.split("\n") : [];
-  return lines;
+  return parseCharacterList(el ? el.textContent : "");
 }
 
 const app = {
