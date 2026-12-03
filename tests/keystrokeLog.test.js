@@ -5,6 +5,7 @@ import {
   clearKeystrokeLog,
   buildConfusionMatrix,
   summarizeAccuracy,
+  groupAttempts,
   createAttemptId,
   findTopConfusions,
   findConfusionEntries,
@@ -78,13 +79,79 @@ describe("keystrokeLog", () => {
     expect(ids[2]).toBeGreaterThan(ids[1]);
   });
 
-  it("summarizes accuracy per mode", () => {
-    recordKeystroke(keystroke());
-    recordKeystroke(keystroke({ typed: "b", isCorrect: false }));
+  it("groups keystrokes by attemptId", () => {
+    recordKeystroke(keystroke({ attemptId: 1 }));
+    recordKeystroke(keystroke({ attemptId: 2, typed: "b", isCorrect: false }));
+    recordKeystroke(keystroke({ attemptId: 2 }));
+    const attempts = groupAttempts();
+    expect(attempts).toHaveLength(2);
+    expect(attempts[0]).toMatchObject({ isCompleted: true, hasMistake: false });
+    expect(attempts[1]).toMatchObject({ isCompleted: true, hasMistake: true });
+    expect(attempts[1].keystrokes).toHaveLength(2);
+  });
+
+  it("splits older entries without attemptId after each completing key", () => {
+    // 日 right, then 日 again with a miss first
     recordKeystroke(keystroke({ mode: "char" }));
+    recordKeystroke(keystroke({ mode: "char", typed: "b", isCorrect: false }));
+    recordKeystroke(keystroke({ mode: "char" }));
+    // 明 (ab): a, then b completes it
+    const ming = { mode: "char", quest: "明", code: "ab" };
+    recordKeystroke(keystroke({ ...ming }));
+    recordKeystroke(
+      keystroke({ ...ming, position: 1, expected: "b", typed: "b" }),
+    );
+    const attempts = groupAttempts();
+    expect(attempts.map((a) => a.keystrokes.length)).toEqual([1, 2, 2]);
+    expect(attempts.map((a) => a.hasMistake)).toEqual([false, true, false]);
+  });
+
+  it("splits older entries when the quest or mode changes", () => {
+    recordKeystroke(
+      keystroke({ mode: "char", code: "ab", typed: "c", isCorrect: false }),
+    );
+    recordKeystroke(
+      keystroke({
+        mode: "char",
+        quest: "月",
+        code: "b",
+        expected: "b",
+        typed: "b",
+      }),
+    );
+    recordKeystroke(
+      keystroke({ mode: "radical", typed: "c", isCorrect: false }),
+    );
+    expect(groupAttempts().map((a) => a.quest)).toEqual(["日", "月", "日"]);
+    expect(groupAttempts()).toHaveLength(3);
+  });
+
+  it("summarizes first-try accuracy per mode in attempts", () => {
+    // radical: right first time, then wrong-then-right
+    recordKeystroke(keystroke({ attemptId: 1 }));
+    recordKeystroke(keystroke({ attemptId: 2, typed: "b", isCorrect: false }));
+    recordKeystroke(keystroke({ attemptId: 2 }));
+    const ming = { mode: "char", quest: "明", code: "ab" };
+    // char: abandoned after a wrong key counts as wrong
+    recordKeystroke(
+      keystroke({ ...ming, attemptId: 3, typed: "c", isCorrect: false }),
+    );
+    // char: abandoned with only correct keys is left out
+    recordKeystroke(keystroke({ ...ming, attemptId: 4 }));
+    // char: finished cleanly
+    recordKeystroke(keystroke({ ...ming, attemptId: 5 }));
+    recordKeystroke(
+      keystroke({
+        ...ming,
+        attemptId: 5,
+        position: 1,
+        expected: "b",
+        typed: "b",
+      }),
+    );
     expect(summarizeAccuracy()).toEqual({
-      radical: { total: 2, correct: 1 },
-      char: { total: 1, correct: 1 },
+      radical: { attempts: 2, correct: 1 },
+      char: { attempts: 2, correct: 1 },
     });
   });
 

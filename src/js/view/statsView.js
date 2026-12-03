@@ -29,7 +29,7 @@ function createElement(tag, props = {}, children = []) {
 
 function renderSummary(container, summary) {
   const cards = MODE_ORDER.filter((mode) => summary[mode]).map((mode) => {
-    const { total, correct } = summary[mode];
+    const { attempts, correct } = summary[mode];
     return createElement("div", { className: CLASSES.statsCard }, [
       createElement("div", {
         className: CLASSES.statsCardLabel,
@@ -37,11 +37,11 @@ function renderSummary(container, summary) {
       }),
       createElement("div", {
         className: CLASSES.statsCardValue,
-        textContent: formatPercent(correct / total),
+        textContent: formatPercent(correct / attempts),
       }),
       createElement("div", {
         className: CLASSES.statsCardNote,
-        textContent: STATS_TEXT.keystrokeCount(total),
+        textContent: STATS_TEXT.attemptCount(mode, attempts),
       }),
     ]);
   });

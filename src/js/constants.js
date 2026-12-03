@@ -64,7 +64,13 @@ export const SELECTORS = {
 // UI text for the stats dialog
 export const STATS_TEXT = {
   modeNames: { radical: "字根", aux: "輔助字形", char: "單字" },
-  keystrokeCount: (total) => `${total} 次按鍵`,
+  // Note under each accuracy card: how many quests the percentage covers
+  attemptCount: (mode, count) =>
+    ({
+      char: `${count} 字`,
+      radical: `${count} 個字根`,
+      aux: `${count} 個字形`,
+    })[mode] ?? `${count} 題`,
   confusionLine: (expected, typed, count) =>
     `${expected} 按成 ${typed}：${count} 次`,
   noConfusions: "還沒有按錯的紀錄",
