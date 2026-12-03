@@ -5,6 +5,7 @@ import {
   clearKeystrokeLog,
   buildConfusionMatrix,
   summarizeAccuracy,
+  createAttemptId,
   findTopConfusions,
   findConfusionEntries,
   MAX_LOG_ENTRIES,
@@ -69,6 +70,12 @@ describe("keystrokeLog", () => {
     expect(matrix.a.a).toBe(1);
     expect(matrix.a.b).toBe(2);
     expect(matrix.a.c).toBe(0);
+  });
+
+  it("creates increasing attempt IDs, even within one millisecond", () => {
+    const ids = [createAttemptId(), createAttemptId(), createAttemptId()];
+    expect(ids[1]).toBeGreaterThan(ids[0]);
+    expect(ids[2]).toBeGreaterThan(ids[1]);
   });
 
   it("summarizes accuracy per mode", () => {

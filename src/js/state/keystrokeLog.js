@@ -123,6 +123,18 @@ export function findConfusionEntries(
     .reverse();
 }
 
+let lastAttemptId = 0;
+
+/**
+ * ID for a quest that just appeared: its time in ms, bumped past the
+ * previous ID so two quests in the same millisecond stay distinct.
+ * @returns {number}
+ */
+export function createAttemptId() {
+  lastAttemptId = Math.max(Date.now(), lastAttemptId + 1);
+  return lastAttemptId;
+}
+
 /**
  * Keystroke and correct counts per mode.
  * @param {Object[]} [log]
