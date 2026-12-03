@@ -9,6 +9,7 @@ export const CLASSES = {
   wrong: "wrong",
   cursor: "cursor",
   radicalWrong: "radical-wrong",
+  ready: "ready",
   hidden: "hidden",
   noFocus: "no-focus",
   current: "current",

@@ -52,8 +52,13 @@ export function renderQuestCharacter(args) {
   for (let i = 1; i < dom.slots.length; i++) {
     const el = dom.slots[i];
     el.classList.remove(CLASSES.right, CLASSES.wrong, CLASSES.cursor);
-    el.textContent = isRadicalMode ? "" : mappedLabels[i - 1] || "";
+    const label = isRadicalMode ? "" : mappedLabels[i - 1] || "";
+    el.textContent = label;
+    // Hide unused slots so short codes stay centered
+    el.hidden = label === "";
   }
+
+  dom.container.classList.add(CLASSES.ready);
 
   // Reset previous indicator cache when a new character is rendered
   prevState.right = [];

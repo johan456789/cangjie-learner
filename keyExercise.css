@@ -22,8 +22,22 @@ div#questAlphabet {
 	text-align: center;
 }
 
+/* Reserve the row's height but paint nothing until the first quest renders */
+div#questAlphabet:not(.ready) {
+	visibility: hidden;
+}
+
 div#questAlphabet span {
 	font-family: monospace;
+	/* Keep the monospace glyphs from growing the line box, so the row is the
+	   same height empty, in radical mode, and with a full code */
+	line-height: 1;
+}
+
+/* Spacing between slots (the markup has no whitespace between spans, so
+   unused code slots can be hidden without leaving gaps behind) */
+div#questAlphabet span + span {
+	margin-left: 0.25em;
 }
 
 div#questAlphabet span.questCharacter {
