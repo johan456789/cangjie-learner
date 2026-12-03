@@ -744,7 +744,28 @@
         "fuzhu_zixing": [
           {
             "file": "cjr5m-e1.svg",
-            "zili": []
+            "zili": [
+              {
+                "file": "cjem-5e-1.svg",
+                "label": "犀"
+              },
+              {
+                "file": "cjem-5e-2.svg",
+                "label": "遲"
+              },
+              {
+                "file": "cjem-5e-3.svg",
+                "label": "屬"
+              },
+              {
+                "file": "cjem-5e-4.svg",
+                "label": "矚"
+              },
+              {
+                "file": "cjem-5e-5.svg",
+                "label": "皐"
+              }
+            ]
           }
         ],
         "shuo_ming": "「[[Image:cjrm-e8.svg|22px]]」的變形。（五代新增）"
@@ -1971,6 +1992,15 @@
             "zili": []
           },
           {
+            "file": "cjrm-o1.svg",
+            "zili": [
+              {
+                "file": "cjem-o1-1.svg",
+                "label": "走"
+              }
+            ]
+          },
+          {
             "file": "cjrm-o2.svg",
             "zili": [
               {
@@ -2820,7 +2850,28 @@
         "fuzhu_zixing": [
           {
             "file": "cjr5m-s1.svg",
-            "zili": []
+            "zili": [
+              {
+                "file": "cjem-5s-1.svg",
+                "label": "乍"
+              },
+              {
+                "file": "cjem-5s-2.svg",
+                "label": "非"
+              },
+              {
+                "file": "cjem-5s-3.svg",
+                "label": "假"
+              },
+              {
+                "file": "cjem-5s-4.svg",
+                "label": "面"
+              },
+              {
+                "file": "cjem-5s-5.svg",
+                "label": "高"
+              }
+            ]
           }
         ],
         "shuo_ming": "「[[Image:cjrm-s6.svg|22px]]」的豎筆上下延伸。（五代新增）"

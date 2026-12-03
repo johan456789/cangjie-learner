@@ -216,9 +216,51 @@ def extract_files_with_labels(cell_wikitext: str) -> List[Tuple[str, Optional[st
 
 
 def _extract_group_token(filename: str) -> Optional[str]:
-    """Extract grouping token like 'a0' from filenames such as 'cjrm-a0.svg' or 'cjem-a0-1.svg'."""
+    """Extract the token that pairs a 輔助字形 with its 字例.
+
+    Regular forms: 'cjrm-a0.svg' and 'cjem-a0-1.svg' share 'a0'.
+    五代-only forms use a different scheme: 'cjr5m-e1.svg' goes with
+    'cjem-5e-1.svg', 'cjem-5e-2.svg', ..., so both map to '5e'.
+    """
+    m = re.match(r"cjr5m-([a-z])\d+\.svg$", filename, re.IGNORECASE)
+    if m:
+        return "5" + m.group(1).lower()
+    m = re.match(r"cjem-5([a-z])-\d+\.svg$", filename, re.IGNORECASE)
+    if m:
+        return "5" + m.group(1).lower()
     m = re.search(r"-([a-z]\d+)(?:-|\.svg$)", filename, re.IGNORECASE)
     return m.group(1).lower() if m else None
+
+
+def _token_number(token: str) -> int:
+    m = re.search(r"\d+", token)
+    return int(m.group(0)) if m else -1
+
+
+def add_forms_missing_from_row(fuzhu_files: List[str], zili_items: List[Tuple[str, Optional[str]]]) -> List[str]:
+    """Add forms that a row's 字例 point to but the row's form cell leaves out.
+
+    The wikibook's 人 row lists forms o0, o2-o5 while its 字例 include
+    'cjem-o1-1.svg' (走); the form 'cjrm-o1.svg' exists on Commons but is
+    missing from the table. Without it the 字例 would be dropped.
+    """
+    files = list(fuzhu_files)
+    present = {_extract_group_token(f) for f in files}
+    for z_file, _ in zili_items:
+        token = _extract_group_token(z_file)
+        if not token or token in present or token.startswith("5"):
+            continue
+        implied = f"cjrm-{token}.svg"
+        print(f"Note: adding form {implied} missing from the table (for {z_file})", file=sys.stderr)
+        # Insert after the last form of the same letter with a smaller number
+        insert_at = 0
+        for i, f in enumerate(files):
+            t = _extract_group_token(f) or ""
+            if t[:1] == token[:1] and _token_number(t) < _token_number(token):
+                insert_at = i + 1
+        files.insert(insert_at, implied)
+        present.add(token)
+    return files
 
 
 def group_zili_by_fuzhu(fuzhu_files: List[str], zili_items: List[Tuple[str, Optional[str]]]) -> List[Dict[str, object]]:
@@ -312,6 +354,8 @@ def build_output_structure(mat: List[List[str]]) -> Dict[str, Dict[str, object]]
             else []
         )
         shuo_ming: str = (row[shuo_idx] if shuo_idx is not None and shuo_idx < len(row) else "").strip()
+
+        fuzhu_files = add_forms_missing_from_row(fuzhu_files, zili_with_labels)
 
         # Build grouped structure
         grouped = group_zili_by_fuzhu(fuzhu_files, zili_with_labels)
