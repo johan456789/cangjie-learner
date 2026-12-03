@@ -42,6 +42,7 @@ import {
 } from "../state/questWeights.js";
 import { recordKeystroke, clearKeystrokeLog } from "../state/keystrokeLog.js";
 import { renderStats } from "../view/statsView.js";
+import { bindKeyboardResize } from "../view/keyboardResize.js";
 
 const constants = {
   CLASSES: CLASSES,
@@ -599,6 +600,7 @@ export function wireEvents() {
       keyboardEl.classList.remove(CL.noFocus);
     });
     showOverlayIfStillBlurred();
+    bindKeyboardResize(keyboardEl);
   }
 }
 

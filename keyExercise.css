@@ -57,7 +57,7 @@ div#keyboardMap {
 	--key-size: 1.5em;
 	--key-gap: 0.25em;
 	--key-pitch: calc(var(--key-size) + var(--key-gap));
-	font-size: 2em;
+	font-size: calc(2em * var(--keyboard-scale, 1));
 	text-align: left;
 	display: inline-block;
 	position: relative;
@@ -226,6 +226,34 @@ hr {
 
 #keyboardMap.no-focus .focus-overlay {
 	display: flex;
+}
+
+/* Drag handle in the bottom-right corner to resize the keyboard */
+#keyboardMap .resize-handle {
+	position: absolute;
+	right: -12px;
+	bottom: -12px;
+	z-index: 1;
+	width: 24px;
+	height: 24px;
+	padding: 0;
+	border: none;
+	background:
+		linear-gradient(135deg, transparent 45%, #888 45%, #888 52%, transparent 52%,
+			transparent 64%, #888 64%, #888 71%, transparent 71%);
+	cursor: nwse-resize;
+	touch-action: none;
+	opacity: 0.6;
+}
+
+#keyboardMap .resize-handle:hover,
+#keyboardMap.resizing .resize-handle {
+	opacity: 1;
+}
+
+#keyboardMap.resizing {
+	user-select: none;
+	outline: 1px dashed #888;
 }
 
 /* Aux panel: fixed height to avoid layout shift */

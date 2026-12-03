@@ -30,6 +30,8 @@ export const CLASSES = {
   matrixCellButton: "matrix-cell-button",
   entryShape: "entry-shape",
   entryGlyph: "entry-glyph",
+  resizeHandle: "resize-handle",
+  resizing: "resizing",
 };
 
 // DOM selectors used by views/controllers
@@ -69,6 +71,13 @@ export const STATS_TEXT = {
   clearConfirm: "確定要清除所有練習紀錄嗎？",
 };
 
+// On-screen keyboard size, as a multiplier of its default size
+export const KEYBOARD_SCALE = {
+  default: 1,
+  min: 0.5,
+  max: 3,
+};
+
 // Valid key regex (only a..y)
 export const INVALID_KEY_REGEX = /[^a-y]/;
 
@@ -83,6 +92,7 @@ export const STORAGE_KEYS = {
   totalWeightSuffix: "totalWeight",
   characterListSuffix: "characters",
   keystrokeLog: "keystrokeLog",
+  keyboardScale: "keyboardScale",
 };
 
 // Aux data locations
