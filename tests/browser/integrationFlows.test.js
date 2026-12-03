@@ -182,6 +182,27 @@ suite("Integration Flows (User Scenarios)", () => {
     expect(anyCursor).toBe(false);
   });
 
+  it("Typing Input accepts uppercase letters and z", async () => {
+    const modeSelect = document.querySelector(SELECTORS.modeSelect);
+    modeSelect.value = "char";
+    modeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    await nextTick();
+    await nextTick();
+
+    // No fixture character's code contains z, so the input stays (wrong, not complete)
+    const input = focusInput();
+    input.value = "Z";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect(input.value).toBe("z");
+
+    // Non-letters still clear the input
+    input.value = "z1";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+    expect(input.value).toBe("");
+  });
+
   it("Sanity: Keyboard Hints", async () => {
     // Char mode
     const modeSelect = document.querySelector(SELECTORS.modeSelect);

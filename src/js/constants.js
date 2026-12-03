@@ -91,8 +91,8 @@ export const CODE_TOGGLE_TEXT = {
 // Cangjie codes are at most 5 keys: one quest bar slot each
 export const MAX_CODE_LENGTH = 5;
 
-// Valid key regex (only a..y)
-export const INVALID_KEY_REGEX = /[^a-y]/;
+// Valid key regex (only a..z, checked after lowercasing)
+export const INVALID_KEY_REGEX = /[^a-z]/;
 
 // Timings (ms)
 export const TIMINGS = {

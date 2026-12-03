@@ -502,12 +502,10 @@ export function wireEvents() {
 
   if (inputEl) {
     inputEl.addEventListener("input", function () {
-      let string = this.value || "";
-      const INVALID = constants.INVALID_KEY_REGEX || /[^a-y]/;
-      if (INVALID.test(string)) {
-        this.value = "";
-        string = "";
-      }
+      // Accept uppercase (Shift / Caps Lock) by treating it as lowercase
+      let string = (this.value || "").toLowerCase();
+      if (constants.INVALID_KEY_REGEX.test(string)) string = "";
+      if (this.value !== string) this.value = string;
       const completed = controller.check(string);
       if (app.state.mode === "aux" || app.state.mode !== "char" || completed)
         this.value = "";
