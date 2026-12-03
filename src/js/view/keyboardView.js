@@ -1,10 +1,11 @@
 // Keyboard view: caches DOM and applies labels/states. No business logic.
 
-import { CLASSES, SELECTORS, TIMINGS } from "../constants.js";
+import { BACKSPACE_KEY, CLASSES, SELECTORS, TIMINGS } from "../constants.js";
 
 let dom = null;
 let originalLabels = null;
 let listenersBound = false;
+let tapListenerBound = false;
 const pressedKeys = {};
 
 function ensureDomCache() {
@@ -81,6 +82,35 @@ function clearAllPressed() {
       dom.keyByAlpha[alpha].classList.remove(CLASSES.press);
     pressedKeys[alpha] = false;
   }
+}
+
+/**
+ * Calls onKeyTap with a letter (a..z) or BACKSPACE_KEY when an on-screen key
+ * is tapped or clicked, and flashes the key as pressed.
+ * @param {(key: string) => void} onKeyTap
+ */
+export function bindKeyTapHandler(onKeyTap) {
+  ensureDomCache();
+  if (tapListenerBound || !dom.keyboardEl) return;
+  tapListenerBound = true;
+  const backspaceNode = dom.keyboardEl.querySelector(SELECTORS.backspaceKey);
+  dom.keyboardEl.addEventListener("click", function (event) {
+    const node = event.target.closest("span");
+    if (!node || !dom.keyboardEl.contains(node)) return;
+    let key = null;
+    if (node === backspaceNode) key = BACKSPACE_KEY;
+    else if (node.id.startsWith("key-")) key = node.id.slice(4);
+    if (!key) return;
+    flashPressed(node);
+    onKeyTap(key);
+  });
+}
+
+function flashPressed(node) {
+  node.classList.add(CLASSES.press);
+  setTimeout(function () {
+    node.classList.remove(CLASSES.press);
+  }, TIMINGS.pressMs);
 }
 
 export function bindKeyHoldHandlers() {

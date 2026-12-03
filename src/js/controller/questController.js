@@ -12,6 +12,7 @@ import {
   STORAGE_KEYS,
   CODE_TOGGLE_TEXT,
   MAX_CODE_LENGTH,
+  BACKSPACE_KEY,
 } from "../constants.js";
 import { findSimilarFormsComparison } from "../state/similarForms.js";
 import {
@@ -27,6 +28,7 @@ import {
   applyKeyStates,
   getOriginalLabels,
   bindKeyHoldHandlers,
+  bindKeyTapHandler,
 } from "../view/keyboardView.js";
 import {
   renderQuestCharacter,
@@ -501,13 +503,23 @@ export function wireEvents() {
   const keyboardEl = document.querySelector(SEL.keyboardMap);
 
   if (inputEl) {
+    // On-screen keys type into the (visually hidden) input bar, so tapping
+    // and physical typing go through the same input handler
+    bindKeyTapHandler(function (key) {
+      const previous = inputEl.value;
+      inputEl.value =
+        key === BACKSPACE_KEY
+          ? previous.slice(0, -1)
+          : previous + key;
+      if (inputEl.value !== previous)
+        inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+
     inputEl.addEventListener("input", function () {
-      let string = this.value || "";
-      const INVALID = constants.INVALID_KEY_REGEX || /[^a-y]/;
-      if (INVALID.test(string)) {
-        this.value = "";
-        string = "";
-      }
+      // Accept uppercase (Shift / Caps Lock) by treating it as lowercase
+      let string = (this.value || "").toLowerCase();
+      if (constants.INVALID_KEY_REGEX.test(string)) string = "";
+      if (this.value !== string) this.value = string;
       const completed = controller.check(string);
       if (app.state.mode === "aux" || app.state.mode !== "char" || completed)
         this.value = "";

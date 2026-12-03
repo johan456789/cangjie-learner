@@ -3,6 +3,7 @@
 <head>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="author" property="og:article:author" content="gholk">
 <meta name="copyright" content="Common Creative">
 <meta name="generator" content="vim">
@@ -36,7 +37,8 @@
 
 <hr>
 
-<textarea id="inputBar" placeholder="請在此輸入英文字母"></textarea>
+<!-- Visually hidden: it only captures keystrokes; the quest bar shows progress -->
+<textarea id="inputBar" aria-label="倉頡碼輸入" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
 
 <div id="menu">
   <label for="modeSelect">模式：</label>
@@ -120,6 +122,7 @@
     <span id="key-b" class="finger-left-index">月</span>
     <span id="key-n" class="finger-right-index">弓</span>
     <span id="key-m" class="finger-right-index">一</span>
+    <span id="backspaceKey" class="backspace-key" role="button" aria-label="刪除">⌫</span>
   </div>
 </div>
 
