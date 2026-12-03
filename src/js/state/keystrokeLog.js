@@ -123,18 +123,82 @@ export function findConfusionEntries(
     .reverse();
 }
 
+let lastAttemptId = 0;
+
 /**
- * Keystroke and correct counts per mode.
+ * ID for a quest that just appeared: its time in ms, bumped past the
+ * previous ID so two quests in the same millisecond stay distinct.
+ * @returns {number}
+ */
+export function createAttemptId() {
+  lastAttemptId = Math.max(Date.now(), lastAttemptId + 1);
+  return lastAttemptId;
+}
+
+// The key that completes a quest: correct, and the last key of its code.
+// Keys are only logged while every earlier key is right, so this is exact.
+function isCompletingKeystroke(entry) {
+  return (
+    entry.isCorrect &&
+    typeof entry.code === "string" &&
+    entry.position === entry.code.length - 1
+  );
+}
+
+/**
+ * Split the log into attempts, one per quest shown.
+ * Entries with an attemptId group by it. Older entries without one start a
+ * new attempt after a completing key or when the mode or quest changes, so
+ * a quest abandoned and then shown again right away merges into the next.
  * @param {Object[]} [log]
- * @returns {Object<string, {total:number, correct:number}>}
+ * @returns {{mode:string, quest:string, keystrokes:Object[],
+ *   isCompleted:boolean, hasMistake:boolean}[]}
+ */
+export function groupAttempts(log = getKeystrokeLog()) {
+  const attempts = [];
+  let current = null;
+  for (const entry of log) {
+    if (!entry || !entry.mode) continue;
+    const isNewAttempt =
+      !current ||
+      current.attemptId !== entry.attemptId ||
+      (entry.attemptId == null &&
+        (current.isCompleted ||
+          current.mode !== entry.mode ||
+          current.quest !== entry.quest));
+    if (isNewAttempt) {
+      current = {
+        attemptId: entry.attemptId,
+        mode: entry.mode,
+        quest: entry.quest,
+        keystrokes: [],
+        isCompleted: false,
+        hasMistake: false,
+      };
+      attempts.push(current);
+    }
+    current.keystrokes.push(entry);
+    if (!entry.isCorrect) current.hasMistake = true;
+    if (isCompletingKeystroke(entry)) current.isCompleted = true;
+  }
+  return attempts.map(({ attemptId, ...attempt }) => attempt);
+}
+
+/**
+ * First-try accuracy per mode, counted in attempts (quests shown).
+ * An attempt with a wrong key is wrong even if abandoned; one finished
+ * without a wrong key is correct; one abandoned with no wrong key has no
+ * verdict and is left out.
+ * @param {Object[]} [log]
+ * @returns {Object<string, {attempts:number, correct:number}>}
  */
 export function summarizeAccuracy(log = getKeystrokeLog()) {
   const summary = {};
-  for (const entry of log) {
-    if (!entry || !entry.mode) continue;
-    summary[entry.mode] ??= { total: 0, correct: 0 };
-    summary[entry.mode].total += 1;
-    if (entry.isCorrect) summary[entry.mode].correct += 1;
+  for (const attempt of groupAttempts(log)) {
+    if (!attempt.hasMistake && !attempt.isCompleted) continue;
+    summary[attempt.mode] ??= { attempts: 0, correct: 0 };
+    summary[attempt.mode].attempts += 1;
+    if (!attempt.hasMistake) summary[attempt.mode].correct += 1;
   }
   return summary;
 }

@@ -47,7 +47,11 @@ import {
   weightedPickAvoidRepeat,
   pickWeightedCharacter,
 } from "../state/questWeights.js";
-import { recordKeystroke, clearKeystrokeLog } from "../state/keystrokeLog.js";
+import {
+  recordKeystroke,
+  clearKeystrokeLog,
+  createAttemptId,
+} from "../state/keystrokeLog.js";
 import { renderStats } from "../view/statsView.js";
 import { bindKeyboardResize } from "../view/keyboardResize.js";
 
@@ -107,6 +111,8 @@ function readDefaultCharacters() {
 
 const app = {
   state: null,
+  // Changes whenever a new quest is shown; groups its keystrokes
+  attemptId: null,
   originalLabels: null,
   isEnglishLayout: false,
   // 隱藏字碼: in 單字 mode, mask the code and the keyboard hint
@@ -186,6 +192,7 @@ function logTypedKey(previousInput, input, mismatchIndex) {
   const mode = app.state.mode;
   recordKeystroke({
     mode: mode,
+    attemptId: app.attemptId,
     category: mode === "char" ? null : app.state.activeCategoryKey,
     ...describeCurrentQuest(),
     position: position,
@@ -219,6 +226,7 @@ export function init() {
   app.state = pick.state;
   const characterString = pick.character; // e.g., "日a"
   app.state.nowCharacter = characterString.slice(1);
+  app.attemptId = createAttemptId();
 
   const radical = characterString.charAt(0);
   const mapped = mapLabels(app.state.nowCharacter, app.originalLabels);
@@ -376,6 +384,7 @@ export const controller = {
         app.state = pick.state;
         const characterString = pick.character;
         app.state.nowCharacter = characterString.slice(1);
+        app.attemptId = createAttemptId();
         const radical = characterString.charAt(0);
         questBarView.renderQuestCharacter({
           radical: radical,
@@ -417,6 +426,7 @@ export const controller = {
       app.state = pick.state;
       const characterString = pick.character;
       app.state.nowCharacter = characterString.slice(1);
+      app.attemptId = createAttemptId();
       questBarView.renderQuestCharacter({
         radical: characterString.charAt(0),
         mappedLabels: mapLabels(app.state.nowCharacter, app.originalLabels),
@@ -770,6 +780,7 @@ function selectAndRenderNextRadical() {
     }
   }
   app.state.nowCharacter = letter;
+  app.attemptId = createAttemptId();
   app.radicalRound = {
     letter: letter,
     wrongCounted: false,
@@ -939,6 +950,7 @@ function selectAndRenderNextAux() {
   app.aux.current.roundAdjusted = false;
   // For indicator logic, set code to the single letter
   app.state.nowCharacter = detail.letter;
+  app.attemptId = createAttemptId();
   // Render zili SVG only in the quest box (no radical text)
   const mapped = mapLabels(app.state.nowCharacter, app.originalLabels);
   questBarView.renderQuestCharacter({
