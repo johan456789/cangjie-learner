@@ -167,11 +167,13 @@ suite("Integration Flows (User Scenarios)", () => {
     await nextTick();
     await nextTick();
 
-    // Overflow typing: use valid letters to avoid input validation; verify no cursor
+    // Overflow typing: type more keys than the code has; no slot is left for
+    // the cursor. Use z, which no fixture code contains: a key that is the
+    // whole code (e.g. a for 日a) would complete the quest and start a new one
     const quest = document.querySelector(SELECTORS.questAlphabet);
     const slots = quest.children;
     const input = focusInput();
-    input.value = "aaaaaaaaaa";
+    input.value = "zzzzzzzzzz";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await nextTick();
     // Ensure no slot has cursor when overflowed
