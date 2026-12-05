@@ -242,15 +242,15 @@ hr {
 	text-align: center;
 }
 
-/* Row stagger: each row shifts half a key pitch further right */
+/* Row stagger: each row shifts half a key pitch further right. A margin,
+   not a relative offset, so the row's box narrows instead of sticking out
+   past the keyboard (which widened phone pages into a sideways scroll). */
 #keyboardMap div:nth-child(2) {
-	position: relative;
-	left: calc(var(--key-pitch) * 0.5);
+	margin-left: calc(var(--key-gap) + var(--key-pitch) * 0.5);
 }
 
 #keyboardMap div:nth-child(3) {
-	position: relative;
-	left: var(--key-pitch);
+	margin-left: calc(var(--key-gap) + var(--key-pitch));
 }
 
 /* Emphasize home row index keys (F/J or 倉頡 火/十) */
@@ -641,7 +641,7 @@ hr {
 	margin-top: 1.5rem;
 }
 
-/* Phones: taller keys for easier tapping, bigger menu controls */
+/* Phones: a full-width keyboard at the bottom, bigger menu controls */
 @media (max-width: 600px) {
 	/* Full-height column so the keyboard can sit at the bottom, within thumb reach */
 	body {
@@ -652,13 +652,22 @@ hr {
 		box-sizing: border-box;
 	}
 
+	/* Shaped like Gboard: keys run nearly edge to edge (the keyboard reaches
+	   into the body padding, leaving 2px a side), are about 1.28 times taller
+	   than wide, with narrow gaps between keys and wider gaps between rows.
+	   On a 412px phone: keys about 36 × 46px on a 40px pitch. */
 	div#keyboardMap {
-		--key-height: calc(var(--key-size) * 1.6);
+		--key-gap: 0.2em;
+		--key-height: calc(var(--key-size) * 1.28);
 		align-self: center;
-		margin-top: auto;
-		margin-bottom: 0.5em;
-		/* Always full width on phones: ignore any saved resize scale */
-		font-size: min(2em, (100vw - 2.5rem) / 17.75);
+		margin: auto -0.875rem 0.5em;
+		/* The widest row is 17.2em: 10 keys, 9 gaps and 2 margins.
+		   Always full width on phones: ignore any saved resize scale. */
+		font-size: min(2em, (100vw - 0.25rem) / 17.2);
+	}
+
+	#keyboardMap div {
+		margin-block: 0.35em;
 	}
 
 	/* Resizing makes no sense when the keyboard already fills the width */
