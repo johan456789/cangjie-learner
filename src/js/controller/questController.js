@@ -534,17 +534,19 @@ export const controller = {
   selectReviewKey: async function (letter) {
     app.review.selectedKey = letter;
     applySelectedKey(letter);
+    // A later key press, or closing, wins over this one
+    const isStale = () =>
+      !app.review.isOpen || app.review.selectedKey !== letter;
     if (!app.aux.data) {
       renderAuxReviewMessage(AUX_REVIEW_TEXT.loading);
       try {
         await ensureAuxDataLoaded();
       } catch (e) {
-        renderAuxReviewMessage(AUX_REVIEW_TEXT.loadFailed);
+        if (!isStale()) renderAuxReviewMessage(AUX_REVIEW_TEXT.loadFailed);
         return;
       }
     }
-    // A later key press, or closing, wins over this one
-    if (!app.review.isOpen || app.review.selectedKey !== letter) return;
+    if (isStale()) return;
     const def = app.aux.letterToRows[letter];
     renderAuxReview({
       letter: letter,
@@ -793,15 +795,29 @@ export function wireEvents() {
 
 // ===== Aux helpers =====
 
-async function ensureAuxDataLoaded() {
-  if (app.aux.data) return app.aux.data;
-  const [json] = await Promise.all([
+// Callers that arrive while a load is in flight (e.g. keys pressed quickly
+// in 查字形) share it; a failed load is forgotten so the next call retries
+let auxDataLoad = null;
+
+function ensureAuxDataLoaded() {
+  if (app.aux.data) return Promise.resolve(app.aux.data);
+  auxDataLoad ??= loadAuxData().catch((error) => {
+    auxDataLoad = null;
+    throw error;
+  });
+  return auxDataLoad;
+}
+
+async function loadAuxData() {
+  const [json, , similarFormGroups] = await Promise.all([
     fetch(AUX_JSON_PATH).then((res) => res.json()),
     loadAuxSvgBundle(),
+    loadSimilarFormGroups(),
   ]);
-  app.aux.data = json || {};
+  // Set together, so no caller sees data without its lookup tables
   app.aux.letterToRows = buildLetterToRows(json);
-  app.aux.similarFormGroups = await loadSimilarFormGroups();
+  app.aux.similarFormGroups = similarFormGroups;
+  app.aux.data = json || {};
   return app.aux.data;
 }
 
