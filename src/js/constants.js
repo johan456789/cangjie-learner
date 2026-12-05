@@ -34,6 +34,14 @@ export const CLASSES = {
   entryGlyph: "entry-glyph",
   resizeHandle: "resize-handle",
   resizing: "resizing",
+  selected: "selected",
+  paused: "paused",
+  auxReviewShapes: "aux-review-shapes",
+  auxReviewExamples: "aux-review-examples",
+  auxReviewNote: "aux-review-note",
+  auxReviewEmpty: "aux-review-empty",
+  auxReviewGlyphs: "aux-review-glyphs",
+  visuallyHidden: "visually-hidden",
 };
 
 // DOM selectors used by views/controllers
@@ -59,6 +67,23 @@ export const SELECTORS = {
   statsClearBtn: ".stats-clear",
   confusionEntries: ".confusion-entries",
   confusionEntriesTitle: "#confusionEntriesTitle",
+  toggleReviewBtn: "#toggleReviewBtn",
+  auxReview: "#auxReview",
+  auxReviewTitle: "#auxReviewTitle",
+  auxReviewBody: ".aux-review-body",
+};
+
+// UI text for 查字形: the 輔助字形 table of one 倉頡字母
+export const AUX_REVIEW_TEXT = {
+  open: "查字形",
+  close: "返回練習",
+  title: (radicalChar, letter) =>
+    `${radicalChar} ${letter.toUpperCase()} 的輔助字形`,
+  columns: ["輔助字形", "字例", "說明"],
+  noForms: (radicalChar) => `「${radicalChar}」沒有輔助字形。`,
+  loading: "載入中…",
+  loadFailed: "無法載入輔助字形資料。",
+  pausedTitle: "查字形中，練習暫停",
 };
 
 // UI text for the stats dialog

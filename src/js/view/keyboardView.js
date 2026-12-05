@@ -66,6 +66,22 @@ export function applyKeyStates(args) {
     dom.keyByAlpha[hintKey].classList.add(CLASSES.hint);
 }
 
+/**
+ * Mark the key whose 輔助字形 are being reviewed; null clears the mark.
+ * @param {string|null} selectedKey
+ */
+export function applySelectedKey(selectedKey) {
+  ensureDomCache();
+  for (const alpha in dom.keyByAlpha) {
+    if (!Object.hasOwn(dom.keyByAlpha, alpha)) continue;
+    const node = dom.keyByAlpha[alpha];
+    const isSelected = alpha === selectedKey;
+    node.classList.toggle(CLASSES.selected, isSelected);
+    if (isSelected) node.setAttribute("aria-current", "true");
+    else node.removeAttribute("aria-current");
+  }
+}
+
 function alphaFromEvent(event) {
   if (!event || !event.key) return null;
   const keyName = event.key.toLowerCase();

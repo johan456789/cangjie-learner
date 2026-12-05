@@ -13,6 +13,7 @@ import {
   CODE_TOGGLE_TEXT,
   MAX_CODE_LENGTH,
   BACKSPACE_KEY,
+  AUX_REVIEW_TEXT,
 } from "../constants.js";
 import { findSimilarFormsComparison } from "../state/similarForms.js";
 import {
@@ -30,7 +31,13 @@ import {
   getOriginalLabels,
   bindKeyHoldHandlers,
   bindKeyTapHandler,
+  applySelectedKey,
 } from "../view/keyboardView.js";
+import {
+  setAuxReviewOpen,
+  renderAuxReview,
+  renderAuxReviewMessage,
+} from "../view/auxReviewView.js";
 import {
   renderQuestCharacter,
   applyQuestIndicators,
@@ -127,6 +134,11 @@ const app = {
   radicalRound: null,
   // Input as of the previous check, to spot the key that was just typed
   lastInput: "",
+  // 查字形: while open, keys pick which 倉頡字母's 輔助字形 to show
+  review: {
+    isOpen: false,
+    selectedKey: "a",
+  },
 };
 
 let debugEnabled = false;
@@ -295,10 +307,15 @@ function updateIndicators(input) {
         });
       }
     }
-    keyboardView.applyKeyStates({
-      hintKey: data.hintKey,
-      disabledKeys: computeDisabledKeys(app.state),
-    });
+    // While reviewing every key is selectable, and hints would give answers away
+    keyboardView.applyKeyStates(
+      app.review.isOpen
+        ? {}
+        : {
+            hintKey: data.hintKey,
+            disabledKeys: computeDisabledKeys(app.state),
+          }
+    );
     if (debugEnabled && typeof performance !== "undefined") {
       const t2 = performance.now();
       try {
@@ -495,6 +512,48 @@ export const controller = {
   getOriginalLabels: function () {
     return app.originalLabels;
   },
+  openReview: function () {
+    // Start on the last key typed for the current 單字 quest, if any; else
+    // on the key reviewed last time
+    const lastTypedKey = app.state.mode === "char" ? app.lastInput.slice(-1) : "";
+    if (lastTypedKey) app.review.selectedKey = lastTypedKey;
+    app.review.isOpen = true;
+    setAuxReviewOpen(true);
+    keyboardView.applyKeyStates({});
+    return controller.selectReviewKey(app.review.selectedKey);
+  },
+  closeReview: function () {
+    app.review.isOpen = false;
+    setAuxReviewOpen(false);
+    applySelectedKey(null);
+    updateIndicators(app.lastInput);
+  },
+  isReviewOpen: function () {
+    return app.review.isOpen;
+  },
+  selectReviewKey: async function (letter) {
+    app.review.selectedKey = letter;
+    applySelectedKey(letter);
+    // A later key press, or closing, wins over this one
+    const isStale = () =>
+      !app.review.isOpen || app.review.selectedKey !== letter;
+    if (!app.aux.data) {
+      renderAuxReviewMessage(AUX_REVIEW_TEXT.loading);
+      try {
+        await ensureAuxDataLoaded();
+      } catch (e) {
+        if (!isStale()) renderAuxReviewMessage(AUX_REVIEW_TEXT.loadFailed);
+        return;
+      }
+    }
+    if (isStale()) return;
+    const def = app.aux.letterToRows[letter];
+    renderAuxReview({
+      letter: letter,
+      radicalChar: def?.cangjieChar || app.originalLabels[letter] || "",
+      rows: def?.rows || [],
+    });
+  },
   setDebug: function (enabled) {
     debugEnabled = !!enabled;
   },
@@ -529,6 +588,13 @@ export function wireEvents() {
       // Accept uppercase (Shift / Caps Lock) by treating it as lowercase
       let string = (this.value || "").toLowerCase();
       if (constants.INVALID_KEY_REGEX.test(string)) string = "";
+      if (controller.isReviewOpen()) {
+        // 查字形: the key picks a 倉頡字母 instead of answering the quest
+        this.value = "";
+        const letter = string.slice(-1);
+        if (letter) controller.selectReviewKey(letter);
+        return;
+      }
       if (this.value !== string) this.value = string;
       const completed = controller.check(string);
       if (app.state.mode === "aux" || app.state.mode !== "char" || completed)
@@ -605,6 +671,37 @@ export function wireEvents() {
       keyboardEl.classList.toggle(CL.hidden);
       syncVisibilityState();
       if (inputEl) inputEl.focus();
+    });
+  }
+
+  const toggleReviewBtn = document.querySelector(SEL.toggleReviewBtn);
+  const auxReviewEl = document.querySelector(SEL.auxReview);
+  if (toggleReviewBtn && auxReviewEl) {
+    function setReviewOpen(isOpen) {
+      if (isOpen === controller.isReviewOpen()) return;
+      if (isOpen) {
+        // Set any half-typed 單字 code aside; it comes back on close
+        if (inputEl) inputEl.value = "";
+        controller.openReview();
+      } else {
+        controller.closeReview();
+        if (inputEl) inputEl.value = app.state.mode === "char" ? app.lastInput : "";
+      }
+      toggleReviewBtn.textContent = isOpen
+        ? AUX_REVIEW_TEXT.close
+        : AUX_REVIEW_TEXT.open;
+      toggleReviewBtn.setAttribute("aria-pressed", String(isOpen));
+      inputEl?.focus();
+    }
+    toggleReviewBtn.setAttribute("aria-controls", auxReviewEl.id);
+    toggleReviewBtn.addEventListener("click", () =>
+      setReviewOpen(!controller.isReviewOpen())
+    );
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !controller.isReviewOpen()) return;
+      // A modal dialog (e.g. 統計) handles its own Escape
+      if (document.querySelector("dialog:modal")) return;
+      setReviewOpen(false);
     });
   }
 
@@ -698,15 +795,29 @@ export function wireEvents() {
 
 // ===== Aux helpers =====
 
-async function ensureAuxDataLoaded() {
-  if (app.aux.data) return app.aux.data;
-  const [json] = await Promise.all([
+// Callers that arrive while a load is in flight (e.g. keys pressed quickly
+// in 查字形) share it; a failed load is forgotten so the next call retries
+let auxDataLoad = null;
+
+function ensureAuxDataLoaded() {
+  if (app.aux.data) return Promise.resolve(app.aux.data);
+  auxDataLoad ??= loadAuxData().catch((error) => {
+    auxDataLoad = null;
+    throw error;
+  });
+  return auxDataLoad;
+}
+
+async function loadAuxData() {
+  const [json, , similarFormGroups] = await Promise.all([
     fetch(AUX_JSON_PATH).then((res) => res.json()),
     loadAuxSvgBundle(),
+    loadSimilarFormGroups(),
   ]);
-  app.aux.data = json || {};
+  // Set together, so no caller sees data without its lookup tables
   app.aux.letterToRows = buildLetterToRows(json);
-  app.aux.similarFormGroups = await loadSimilarFormGroups();
+  app.aux.similarFormGroups = similarFormGroups;
+  app.aux.data = json || {};
   return app.aux.data;
 }
 
