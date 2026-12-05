@@ -59,6 +59,7 @@
   <button id="toggleCodeBtn" type="button" aria-pressed="false">隱藏字碼</button>
   <button id="toggleVisibilityBtn">隱藏鍵盤</button>
   <button id="toggleLayout">英文鍵盤</button>
+  <button id="toggleReviewBtn" type="button" aria-pressed="false">查字形</button>
   <button id="openStatsBtn" type="button">統計</button>
 </div>
 
@@ -125,6 +126,16 @@
     <span id="backspaceKey" class="backspace-key" role="button" aria-label="刪除">⌫</span>
   </div>
 </div>
+
+<!-- 查字形: the 輔助字形 table of the key last pressed or tapped. It fills the
+     spare space (below the keyboard on desktop, above it on phones) at a fixed
+     size, so switching keys moves nothing -->
+<section id="auxReview" aria-labelledby="auxReviewTitle" hidden>
+	<!-- Read by screen readers only: the held-down key already shows it -->
+	<h2 id="auxReviewTitle" class="visually-hidden" aria-live="polite"></h2>
+	<p class="aux-review-hint">按實體鍵盤或點螢幕鍵盤上的鍵，查看其他倉頡字母。按 Esc 返回練習。</p>
+	<div class="aux-review-body"></div>
+</section>
 
 
 

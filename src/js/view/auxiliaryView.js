@@ -49,7 +49,7 @@ export function setAuxPanelVisible(show) {
  * @param {HTMLElement} container
  * @param {string} wikitext
  */
-function renderShuoMingWikitext(container, wikitext) {
+export function renderShuoMingWikitext(container, wikitext) {
   if (!container) return;
   const text = typeof wikitext === "string" ? wikitext : "";
 

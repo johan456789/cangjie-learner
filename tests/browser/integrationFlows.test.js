@@ -35,6 +35,10 @@ function buildFullFixture() {
       <div class="explanation" aria-hidden="true"></div>
       <div class="similar-forms" aria-hidden="true"></div>
     </section>
+    <section id="auxReview" hidden>
+      <h2 id="auxReviewTitle"></h2>
+      <div class="aux-review-body"></div>
+    </section>
     <textarea id="inputBar" inputmode="none"></textarea>
     <div id="menu">
       <label for="modeSelect">模式：</label>
@@ -54,6 +58,7 @@ function buildFullFixture() {
       <button id="toggleCodeBtn" type="button" aria-pressed="false">隱藏字碼</button>
       <button id="toggleVisibilityBtn">隱藏鍵盤</button>
       <button id="toggleLayout">英文鍵盤</button>
+      <button id="toggleReviewBtn" type="button" aria-pressed="false">查字形</button>
     </div>
     <div id="keyboardMap"><div>${keySpans}<span id="backspaceKey">⌫</span></div></div>
     <pre id="character">日a\n月b\n金c\n木d\n水e\n火f\n土g</pre>
@@ -404,6 +409,131 @@ suite("Integration Flows (User Scenarios)", () => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await waitFor(() => similarForms.getAttribute("aria-hidden") === "true");
     expect(similarForms.children.length).toBe(0);
+  });
+
+  it("查字形: keys pick which key's 輔助字形 table is shown", async () => {
+    const mockJson = {
+      A: {
+        cangjie_char: "日",
+        rows: [
+          {
+            shuo_ming: "Example [[File:a.svg|22px]] <ref>drop</ref>",
+            fuzhu_zixing: [
+              { file: "a.svg", zili: [{ file: "a1.svg" }] },
+              { file: "a2.svg", zili: [{ file: "a21.svg" }] },
+            ],
+          },
+        ],
+      },
+    };
+    const jsonByPath = {
+      [AUX_JSON_PATH]: mockJson,
+      [SIMILAR_FORMS_JSON_PATH]: [],
+    };
+    globalThis.fetch = vi.fn(async (url) => ({
+      ok: String(url) in jsonByPath,
+      json: async () => jsonByPath[String(url)],
+    }));
+
+    const modeSelect = document.querySelector(SELECTORS.modeSelect);
+    modeSelect.value = "char";
+    modeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    await nextTick();
+    await nextTick();
+    // Half-typed and wrong: no fixture code contains z
+    const input = focusInput();
+    input.value = "zm";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await nextTick();
+
+    const toggle = document.querySelector(SELECTORS.toggleReviewBtn);
+    const review = document.querySelector(SELECTORS.auxReview);
+    const title = review.querySelector(SELECTORS.auxReviewTitle);
+    const body = review.querySelector(SELECTORS.auxReviewBody);
+    const quest = document.querySelector(SELECTORS.questAlphabet);
+    toggle.click();
+    expect(review.hidden).toBe(false);
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+    // The quest is muted to show practice is on pause
+    expect(quest.classList.contains(CLASSES.paused)).toBe(true);
+    // The half-typed code is set aside while reviewing
+    expect(input.value).toBe("");
+    // It opens on the last key typed for the quest
+    await waitFor(() => title.textContent.includes("原m M"));
+    expect(body.textContent).toContain("沒有輔助字形");
+    expect(
+      document.querySelector("#key-m").classList.contains(CLASSES.selected)
+    ).toBe(true);
+
+    // A physical key press selects that key instead of answering the quest
+    input.value = "a";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await waitFor(() => body.querySelector("table"));
+    expect(input.value).toBe("");
+    expect(title.textContent).toContain("日 A");
+    expect(
+      document.querySelector("#key-a").classList.contains(CLASSES.selected)
+    ).toBe(true);
+
+    const cells = body.querySelectorAll("tbody td");
+    expect(cells.length).toBe(3);
+    expect(cells[0].querySelectorAll("img").length).toBe(2);
+    expect(cells[1].querySelectorAll("img").length).toBe(2);
+    expect(cells[2].textContent).toContain("Example");
+    expect(cells[2].textContent).not.toContain("drop");
+
+    input.value = "x";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await waitFor(() => !body.querySelector("table"));
+    expect(title.textContent).toContain("原x X");
+    expect(body.textContent).toContain("沒有輔助字形");
+    expect(
+      document.querySelector("#key-x").classList.contains(CLASSES.selected)
+    ).toBe(true);
+    expect(
+      document.querySelector("#key-a").classList.contains(CLASSES.selected)
+    ).toBe(false);
+
+    // Tapping an on-screen key selects it too
+    document.querySelector("#key-a").click();
+    await waitFor(() => body.querySelector("table"));
+    expect(title.textContent).toContain("日 A");
+
+    // Esc goes back to practice with the half-typed code restored
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(review.hidden).toBe(true);
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+    expect(quest.classList.contains(CLASSES.paused)).toBe(false);
+    expect(input.value).toBe("zm");
+    expect(
+      document.querySelector("#key-a").classList.contains(CLASSES.selected)
+    ).toBe(false);
+  });
+
+  it("查字形: every key is selectable while reviewing, then dimming returns", async () => {
+    const modeSelect = document.querySelector(SELECTORS.modeSelect);
+    const categorySelect = document.querySelector(SELECTORS.categorySelect);
+    modeSelect.value = "radical";
+    categorySelect.value = "shape";
+    modeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    const keyA = document.querySelector("#key-a");
+    await waitFor(() => keyA.classList.contains(CLASSES.disabled));
+
+    const toggle = document.querySelector(SELECTORS.toggleReviewBtn);
+    toggle.click();
+    await waitFor(() => !keyA.classList.contains(CLASSES.disabled));
+    // A category change while reviewing must not dim keys again
+    categorySelect.dispatchEvent(new Event("change", { bubbles: true }));
+    await nextTick();
+    await nextTick();
+    expect(keyA.classList.contains(CLASSES.disabled)).toBe(false);
+    expect(
+      document.querySelectorAll(`#keyboardMap .${CLASSES.hint}`).length
+    ).toBe(0);
+
+    toggle.click();
+    await waitFor(() => keyA.classList.contains(CLASSES.disabled));
+    expect(document.querySelector(SELECTORS.auxReview).hidden).toBe(true);
   });
 
   it("Clicking the on-screen keyboard keeps the input focused", async () => {

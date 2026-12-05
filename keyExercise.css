@@ -163,12 +163,19 @@ div#keyboardMap span.finger-pinkie {
 	background-color: black;
 }
 
+/* .selected: the key whose 輔助字形 are shown stays looking held down */
 #keyboardMap span.press,
 #keyboardMap span.press.finger-left-index,
 #keyboardMap span.press.finger-right-index,
 #keyboardMap span.press.finger-middle,
 #keyboardMap span.press.finger-ring,
-#keyboardMap span.press.finger-pinkie {
+#keyboardMap span.press.finger-pinkie,
+#keyboardMap span.selected,
+#keyboardMap span.selected.finger-left-index,
+#keyboardMap span.selected.finger-right-index,
+#keyboardMap span.selected.finger-middle,
+#keyboardMap span.selected.finger-ring,
+#keyboardMap span.selected.finger-pinkie {
 	color: white;
 	background-color: black;
 }
@@ -679,5 +686,197 @@ hr {
 	#statsDialog {
 		box-sizing: border-box;
 		padding: 1rem;
+	}
+}
+
+/* ===== 查字形: 輔助字形 table of one key ===== */
+
+/* Practice is on pause while 查字形 is open: the quest fades like a
+   disabled key, and turns grey so its right/wrong marks stop reading as live */
+#questAlphabet,
+#auxPanel {
+	transition: opacity 150ms, filter 150ms;
+}
+
+#questAlphabet.paused,
+#auxPanel.paused {
+	opacity: 0.4;
+	filter: grayscale(100%);
+}
+
+/* Hidden on screen, still read by screen readers */
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+#auxReview {
+	--review-border: #c8ccd2;
+	--review-head: #eaecf0;
+	--glyph-size: 2.5rem;
+	--glyph-gap: 0.25rem;
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 52rem;
+	/* As a flex item (phone layout) it must not grow to the table's width */
+	min-width: 0;
+	margin: 1.5rem auto 0;
+	text-align: left;
+}
+
+/* display: flex would override the hidden attribute */
+#auxReview:not([hidden]) {
+	display: flex;
+	flex-direction: column;
+}
+
+#auxReview .aux-review-hint {
+	margin: 0 0 0.75rem;
+	color: #555;
+	font-size: 0.9rem;
+}
+
+/* Fixed height whatever the key: short tables leave space, long ones (月,
+   女…) scroll inside, so nothing moves and the page never grows a scrollbar */
+#auxReview .aux-review-body {
+	height: min(55vh, 32rem);
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+
+#auxReview thead th {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+}
+
+/* separate (not collapse) borders, so they stay on the sticky header */
+#auxReview table {
+	width: 100%;
+	border-collapse: separate;
+	border-spacing: 0;
+	border-top: 1px solid var(--review-border);
+	border-left: 1px solid var(--review-border);
+}
+
+#auxReview th,
+#auxReview td {
+	padding: 0.4rem 0.6rem;
+	border-right: 1px solid var(--review-border);
+	border-bottom: 1px solid var(--review-border);
+	vertical-align: middle;
+}
+
+#auxReview th {
+	background: var(--review-head);
+	text-align: center;
+}
+
+/* Every glyph gets the same square slot and the same gap, so wrapped lines
+   line up in columns like an invisible table */
+#auxReview .aux-review-glyphs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--glyph-gap);
+}
+
+#auxReview .aux-review-glyphs img {
+	display: block;
+	width: var(--glyph-size);
+	height: var(--glyph-size);
+	object-fit: contain;
+}
+
+/* Shapes stay on one line; long example lists wrap rather than stretching
+   the table */
+#auxReview .aux-review-shapes .aux-review-glyphs {
+	flex-wrap: nowrap;
+}
+
+#auxReview .aux-review-examples {
+	min-width: 8rem;
+}
+
+#auxReview .aux-review-note {
+	line-height: 1.5;
+	min-width: 10rem;
+}
+
+#auxReview .aux-review-note img.inline-svg {
+	height: 1em;
+	width: auto;
+	vertical-align: middle;
+	margin: 0 0.1em;
+}
+
+#auxReview .aux-review-empty {
+	color: #555;
+}
+
+/* Phones: smaller glyphs that wrap, so the table fits the width */
+@media (max-width: 600px) {
+	/* Fill the gap between the menu and the keyboard, which stays pinned to
+	   the bottom: the panel's size depends on the screen, not the key */
+	#auxReview:not([hidden]) {
+		order: 1;
+		flex: 1 1 0;
+		min-height: 9rem;
+		margin: 0 0 0.5rem;
+	}
+
+	div#keyboardMap {
+		order: 2;
+	}
+
+	#auxReview .aux-review-body {
+		flex: 1 1 0;
+		height: auto;
+		min-height: 0;
+	}
+
+	/* Room for the table: while reviewing, the menu keeps only 返回練習
+	   (the other controls are for practice), and the panel drops its hint
+	   (the held-down key already says which key is shown) */
+	body:has(#auxReview:not([hidden])) #menu > :not(#toggleReviewBtn) {
+		display: none;
+	}
+
+	#auxReview .aux-review-hint {
+		display: none;
+	}
+
+	#auxReview {
+		--glyph-size: 1.9rem;
+		--glyph-gap: 0.2rem;
+	}
+
+	#auxReview th,
+	#auxReview td {
+		padding: 0.3rem 0.4rem;
+	}
+
+	#auxReview th {
+		padding: 0.2rem 0.4rem;
+		font-size: 0.85rem;
+	}
+
+	/* Two shapes per line, so a key with many (月 has 7) keeps its row short;
+	   the other columns give up width so the table still fits a 360px phone */
+	#auxReview .aux-review-shapes .aux-review-glyphs {
+		flex-wrap: wrap;
+		width: calc(var(--glyph-size) * 2 + var(--glyph-gap));
+	}
+
+	#auxReview .aux-review-examples {
+		min-width: 6rem;
+	}
+
+	#auxReview .aux-review-note {
+		min-width: 6rem;
+		font-size: 0.9rem;
 	}
 }
