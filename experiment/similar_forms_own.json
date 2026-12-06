@@ -1,0 +1,22 @@
+[
+  {
+    "source": "own",
+    "forms": [
+      {
+        "shape": {"type": "image", "file": "cjr5m-e1.svg"},
+        "code": "e",
+        "shuo_ming": "豎筆左右兩邊都有短橫，但短橫不穿過豎筆，像「[[Image:cjrm-e8.svg|22px]]」的四點拉平成橫。如：犀、遲、屬、皐。"
+      },
+      {
+        "shape": {"type": "image", "file": "cjr5m-s1.svg"},
+        "code": "s",
+        "shuo_ming": "短橫只在豎筆右邊，左邊沒有。可看成「[[Image:cjrm-s6.svg|22px]]」的豎筆上下伸出。如：乍、非（右半）、假、面、高。"
+      },
+      {
+        "shape": {"type": "image", "file": "cjrm-q3.svg"},
+        "code": "q",
+        "shuo_ming": "橫筆穿過豎筆，左右相連成一筆，像「手」去掉下面的鉤。如：淸、承、羊。"
+      }
+    ]
+  }
+]

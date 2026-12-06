@@ -50,7 +50,8 @@ Top-level highlights:
   - `view/auxiliaryView.js`: Renders auxiliary strip and explanation.
 - `experiment/`: Auxiliary glyph assets and scripts
   - `auxiliary_forms.json`: Mapping used by aux mode
-  - `similar_forms.json`: 相近字形辨析 groups (look-alike shapes and the notes that tell them apart)
+  - `similar_forms.json`: 相近字形辨析 groups (look-alike shapes and the notes that tell them apart), exported from the wikibook. Re-exporting overwrites it, so do not hand-edit it.
+  - `similar_forms_own.json`: 相近字形辨析 groups written for this app, **not** from the wikibook (e.g. 水 cjr5m-e1 / 尸 cjr5m-s1 / 手 cjrm-q3). Same schema, plus `"source": "own"` on every group so the origin stays clear in the data (the app ignores the field and shows these like any other group). Add new hand-written groups here, never to `similar_forms.json`.
   - `輔助字形/*.svg`: Visuals for aux/fuzhu/zili
   - Python utilities (`uv run ...`) to fetch/export assets
 
@@ -129,7 +130,7 @@ Top-level highlights:
   - Loads `experiment/auxiliary_forms.json`, maps current category’s letters to rows containing `fuzhu` (aux forms) and `zili` (sub-glyph files).
   - The quest’s first slot renders an SVG of the selected `zili`; code is still the letter (e.g., "m").
   - On wrong input, the aux panel shows the strip of related `fuzhu` and an explanation (`shuo_ming`) rendered with inline images.
-  - If the wrong key belongs to a shape that is easily confused with the current `fuzhu` (same group in `experiment/similar_forms.json`), the panel also shows 相近字形辨析: the correct shape and the look-alike(s), each with its distinguishing note. A combination such as 「竹山」 counts as a look-alike for any of its keys.
+  - If the wrong key belongs to a shape that is easily confused with the current `fuzhu` (same group in `experiment/similar_forms.json`, or in `experiment/similar_forms_own.json`, which is checked after it), the panel also shows 相近字形辨析: the correct shape and the look-alike(s), each with its distinguishing note. A combination such as 「竹山」 counts as a look-alike for any of its keys.
   - Weighted selection and one-adjustment-per-round apply to `zili` files.
 
 ## Terminology (glossary)

@@ -8,6 +8,7 @@ import {
   AUX_JSON_PATH,
   AUX_SVG_BUNDLE_PATH,
   SIMILAR_FORMS_JSON_PATH,
+  OWN_SIMILAR_FORMS_JSON_PATH,
   STATS_TEXT,
   STORAGE_KEYS,
   CODE_TOGGLE_TEXT,
@@ -830,10 +831,20 @@ async function loadAuxSvgBundle() {
   } catch (e) {}
 }
 
-// 相近字形辨析 is a supplementary hint: aux mode still works without it
+// 相近字形辨析 is a supplementary hint: aux mode still works without it.
+// The wikibook groups come first; the self-written ones fill the gaps.
 async function loadSimilarFormGroups() {
+  const files = await Promise.all(
+    [SIMILAR_FORMS_JSON_PATH, OWN_SIMILAR_FORMS_JSON_PATH].map(
+      loadSimilarFormGroupFile
+    )
+  );
+  return files.flat();
+}
+
+async function loadSimilarFormGroupFile(path) {
   try {
-    const res = await fetch(SIMILAR_FORMS_JSON_PATH);
+    const res = await fetch(path);
     const groups = await res.json();
     return Array.isArray(groups) ? groups : [];
   } catch (e) {

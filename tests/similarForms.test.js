@@ -99,3 +99,58 @@ describe("experiment/similar_forms.json", () => {
     expect(comparison.confusedForms[0].shuo_ming).toContain("頂上無點");
   });
 });
+
+describe("experiment/similar_forms_own.json", () => {
+  const own = JSON.parse(
+    readFileSync(new URL("../experiment/similar_forms_own.json", import.meta.url))
+  );
+  const wikibook = JSON.parse(
+    readFileSync(new URL("../experiment/similar_forms.json", import.meta.url))
+  );
+  const auxiliaryFiles = new Set(
+    JSON.stringify(
+      JSON.parse(
+        readFileSync(
+          new URL("../experiment/auxiliary_forms.json", import.meta.url)
+        )
+      )
+    )
+      .match(/[\w-]+\.svg/g)
+      .map((file) => file.toLowerCase())
+  );
+
+  it("marks every group as self-written, and no wikibook group as such", () => {
+    expect(own.length).toBeGreaterThan(0);
+    for (const group of own) expect(group.source).toBe("own");
+    for (const group of wikibook) expect(group.source).toBeUndefined();
+  });
+
+  it("has a known shape, a lowercase code and a note for every form", () => {
+    for (const group of own) {
+      expect(group.forms.length).toBeGreaterThanOrEqual(2);
+      for (const form of group.forms) {
+        expect(auxiliaryFiles.has(form.shape.file.toLowerCase())).toBe(true);
+        expect(form.code).toMatch(/^[a-y]+$/);
+        expect(form.shuo_ming).toBeTruthy();
+      }
+    }
+  });
+
+  it.each([
+    ["cjr5m-e1.svg", "s", "cjr5m-s1.svg"],
+    ["cjr5m-e1.svg", "q", "cjrm-q3.svg"],
+    ["cjr5m-s1.svg", "e", "cjr5m-e1.svg"],
+    ["cjr5m-s1.svg", "q", "cjrm-q3.svg"],
+    ["cjrm-q3.svg", "e", "cjr5m-e1.svg"],
+    ["cjrm-q3.svg", "s", "cjr5m-s1.svg"],
+  ])("compares %s with the form on key %s", (target, key, confused) => {
+    const comparison = findSimilarFormsComparison(
+      [...wikibook, ...own],
+      target,
+      key
+    );
+    expect(comparison.confusedForms.map((form) => form.shape.file)).toEqual([
+      confused,
+    ]);
+  });
+});
