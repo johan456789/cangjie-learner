@@ -44,6 +44,11 @@ export const CLASSES = {
   visuallyHidden: "visually-hidden",
 };
 
+// Custom properties set from JS
+export const CSS_VARS = {
+  glyphOffset: "--glyph-offset",
+};
+
 // DOM selectors used by views/controllers
 export const SELECTORS = {
   keyboardMap: "#keyboardMap",
