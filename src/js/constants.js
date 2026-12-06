@@ -149,7 +149,11 @@ export const AUX_BASE_PATH = "experiment/輔助字形/";
 export const AUX_JSON_PATH = "experiment/auxiliary_forms.json";
 // Built by experiment/bundle_auxiliary_svgs.py during deploy
 export const AUX_SVG_BUNDLE_PATH = "experiment/auxiliary_svgs.json";
+// 相近字形辨析 exported from zh.wikibooks 倉頡輸入法/輔助字形
 export const SIMILAR_FORMS_JSON_PATH = "experiment/similar_forms.json";
+// 相近字形辨析 written for this app, not taken from the wikibook (every group
+// in it is marked "source": "own"); see ONBOARDING.md
+export const OWN_SIMILAR_FORMS_JSON_PATH = "experiment/similar_forms_own.json";
 
 // UI text for 相近字形辨析 (shown when a similar-looking form's key is pressed)
 export const SIMILAR_FORMS_TEXT = {
