@@ -51,7 +51,7 @@ Top-level highlights:
 - `experiment/`: Auxiliary glyph assets and scripts
   - `auxiliary_forms.json`: Mapping used by aux mode
   - `similar_forms.json`: 相近字形辨析 groups (look-alike shapes and the notes that tell them apart), exported from the wikibook. Re-exporting overwrites it, so do not hand-edit it.
-  - `similar_forms_own.json`: 相近字形辨析 groups written for this app, **not** from the wikibook (e.g. 水 cjr5m-e1 / 尸 cjr5m-s1 / 手 cjrm-q3). Same schema, plus `"source": "own"` on every group so the origin stays clear in the data (the app ignores the field and shows these like any other group). Add new hand-written groups here, never to `similar_forms.json`.
+  - `similar_forms_own.json`: 相近字形辨析 groups written for this app, **not** from the wikibook (e.g. 水 cjr5m-e1 / 尸 cjr5m-s1 / 手 cjrm-q3). A group with `"extends": "<file>"` instead adds its forms to the wikibook group containing that file when the app loads (e.g. 才-shaped 木 cjrm-d3 joins the 十/大 group via `"extends": "cjrm-k2.svg"`). Same schema, plus `"source": "own"` on every group so the origin stays clear in the data (the app ignores the field and shows these like any other group). Add new hand-written groups here, never to `similar_forms.json`.
   - `輔助字形/*.svg`: Visuals for aux/fuzhu/zili
   - Python utilities (`uv run ...`) to fetch/export assets
 

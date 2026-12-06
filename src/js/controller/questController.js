@@ -16,7 +16,10 @@ import {
   BACKSPACE_KEY,
   AUX_REVIEW_TEXT,
 } from "../constants.js";
-import { findSimilarFormsComparison } from "../state/similarForms.js";
+import {
+  findSimilarFormsComparison,
+  mergeSimilarFormGroups,
+} from "../state/similarForms.js";
 import {
   initializeState,
   pickRandomCharacter,
@@ -832,14 +835,14 @@ async function loadAuxSvgBundle() {
 }
 
 // 相近字形辨析 is a supplementary hint: aux mode still works without it.
-// The wikibook groups come first; the self-written ones fill the gaps.
+// Self-written groups either extend a wikibook group or are added after them.
 async function loadSimilarFormGroups() {
-  const files = await Promise.all(
+  const [wikibookGroups, ownGroups] = await Promise.all(
     [SIMILAR_FORMS_JSON_PATH, OWN_SIMILAR_FORMS_JSON_PATH].map(
       loadSimilarFormGroupFile
     )
   );
-  return files.flat();
+  return mergeSimilarFormGroups(wikibookGroups, ownGroups);
 }
 
 async function loadSimilarFormGroupFile(path) {
