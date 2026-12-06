@@ -52,6 +52,9 @@ div#questAlphabet span.questCharacter {
 	margin-right: 0;
 	vertical-align: middle;
 	box-sizing: border-box;
+	/* Flex centring shifts the content by half the top padding, so twice the
+	   measured offset moves the CJK glyph down to the box's centre */
+	padding-top: calc(var(--glyph-offset, 0em) * 2);
 }
 
 /* When aux mode renders an <img> inside questCharacter, constrain size */

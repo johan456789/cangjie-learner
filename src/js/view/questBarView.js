@@ -1,6 +1,6 @@
 // Quest bar view: renders radical + mapped labels and applies indicators
 
-import { CLASSES, SELECTORS } from "../constants.js";
+import { CLASSES, CSS_VARS, SELECTORS } from "../constants.js";
 import { auxSvgUrl } from "./auxSvgSource.js";
 
 let dom = null;
@@ -19,6 +19,37 @@ const codeMask = {
   isRadicalMode: false,
   labels: [],
 };
+// The box centres the line box, which sits on the primary (Latin monospace)
+// font's ascent/descent, but CJK glyphs fall back to another font whose
+// ideographic em box rides higher, so the character looks too high. Measure
+// the character's ink against the font's metrics and push it down by the
+// difference, in em so it follows the font size.
+const GLYPH_OFFSET_PROPERTY = CSS_VARS.glyphOffset;
+const glyphOffsetCache = new Map();
+let measuringContext = null;
+// Canvas metrics come back in whole pixels, so measure big for precision
+const MEASURE_FONT_SIZE_PX = 1000;
+function measureGlyphOffsetEm(slot, character) {
+  if (!character.trim()) return 0;
+  const style = getComputedStyle(slot);
+  const font = `${style.fontWeight} ${MEASURE_FONT_SIZE_PX}px ${style.fontFamily}`;
+  const cacheKey = `${font}|${character}`;
+  if (glyphOffsetCache.has(cacheKey)) return glyphOffsetCache.get(cacheKey);
+  measuringContext ??= document.createElement("canvas").getContext("2d");
+  const context = measuringContext;
+  if (!context) return 0;
+  context.font = font;
+  const metrics = context.measureText(character);
+  const inkCentre =
+    (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2;
+  const lineBoxCentre =
+    (metrics.fontBoundingBoxAscent - metrics.fontBoundingBoxDescent) / 2;
+  const offsetEm = (inkCentre - lineBoxCentre) / MEASURE_FONT_SIZE_PX;
+  const result = Number.isFinite(offsetEm) ? offsetEm : 0;
+  glyphOffsetCache.set(cacheKey, result);
+  return result;
+}
+
 function ensureDomCache() {
   if (dom) return dom;
   const container = document.querySelector(SELECTORS.questAlphabet);
@@ -54,9 +85,14 @@ export function renderQuestCharacter(args) {
       img.decoding = "async";
       img.src = auxSvgUrl(auxZiliFile);
       slot.appendChild(img);
+      slot.style.removeProperty(GLYPH_OFFSET_PROPERTY);
     } else {
       // Non-aux: render radical text glyph
       slot.appendChild(document.createTextNode(radical));
+      slot.style.setProperty(
+        GLYPH_OFFSET_PROPERTY,
+        `${measureGlyphOffsetEm(slot, radical).toFixed(3)}em`,
+      );
     }
     // Always clear radical-wrong state when a new character is rendered
     slot.classList.remove(CLASSES.radicalWrong);
@@ -93,7 +129,7 @@ function renderCodeLabels() {
   // Reserve room for every slot, since empty slots would collapse
   dom.container.classList.toggle(
     CLASSES.fixedCodeSlots,
-    !codeMask.isRadicalMode
+    !codeMask.isRadicalMode,
   );
   const revealed = new Set(prevState.right);
   const wrong = new Set(prevState.wrong);
