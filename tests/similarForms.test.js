@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { findSimilarFormsComparison } from "../src/js/state/similarForms.js";
+import {
+  findSimilarFormsComparison,
+  mergeSimilarFormGroups,
+} from "../src/js/state/similarForms.js";
 
 const image = (file) => ({ type: "image", file });
 
@@ -83,7 +86,7 @@ describe("experiment/similar_forms.json", () => {
   it("has a shape, a lowercase code and a clean note for every form", () => {
     expect(exported.length).toBeGreaterThan(0);
     for (const group of exported) {
-      expect(group.forms.length).toBeGreaterThanOrEqual(2);
+      expect(group.forms.length).toBeGreaterThanOrEqual(group.extends ? 1 : 2);
       for (const form of group.forms) {
         expect(form.shape.file || form.shape.text).toBeTruthy();
         expect(form.code).toMatch(/^[a-y]+$/);
@@ -127,7 +130,7 @@ describe("experiment/similar_forms_own.json", () => {
 
   it("has a known shape, a lowercase code and a note for every form", () => {
     for (const group of own) {
-      expect(group.forms.length).toBeGreaterThanOrEqual(2);
+      expect(group.forms.length).toBeGreaterThanOrEqual(group.extends ? 1 : 2);
       for (const form of group.forms) {
         expect(auxiliaryFiles.has(form.shape.file.toLowerCase())).toBe(true);
         expect(form.code).toMatch(/^[a-y]+$/);
@@ -143,14 +146,74 @@ describe("experiment/similar_forms_own.json", () => {
     ["cjr5m-s1.svg", "q", "cjrm-q3.svg"],
     ["cjrm-q3.svg", "e", "cjr5m-e1.svg"],
     ["cjrm-q3.svg", "s", "cjr5m-s1.svg"],
+    ["cjrm-d3.svg", "k", "cjrm-k2.svg"],
+    ["cjrm-j0.svg", "d", "cjrm-d3.svg"],
+    ["cjrm-j1.svg", "d", "cjrm-d3.svg"],
+    ["cjrm-k2.svg", "d", "cjrm-d3.svg"],
+    ["cjrm-j1.svg", "k", "cjrm-k2.svg"],
   ])("compares %s with the form on key %s", (target, key, confused) => {
     const comparison = findSimilarFormsComparison(
-      [...wikibook, ...own],
+      mergeSimilarFormGroups(wikibook, own),
       target,
       key
     );
     expect(comparison.confusedForms.map((form) => form.shape.file)).toEqual([
       confused,
     ]);
+  });
+  it("shows both 十 shapes for 才-shaped 木 on key j", () => {
+    const comparison = findSimilarFormsComparison(
+      mergeSimilarFormGroups(wikibook, own),
+      "cjrm-d3.svg",
+      "j"
+    );
+    expect(comparison.confusedForms.map((form) => form.shape.file)).toEqual([
+      "cjrm-j0.svg",
+      "cjrm-j1.svg",
+    ]);
+  });
+
+  it("extends only groups that exist in the wikibook export", () => {
+    for (const group of own.filter((g) => g.extends)) {
+      const merged = mergeSimilarFormGroups(wikibook, [group]);
+      expect(merged).toHaveLength(wikibook.length);
+      expect(merged.flatMap((g) => g.forms).length).toBe(
+        wikibook.flatMap((g) => g.forms).length + group.forms.length
+      );
+    }
+  });
+
+  it("puts 才-shaped 木 in the same group as 十 and 大", () => {
+    const files = mergeSimilarFormGroups(wikibook, own)
+      .map((group) => group.forms.map((form) => form.shape.file))
+      .filter((groupFiles) => groupFiles.includes("cjrm-d3.svg"));
+    expect(files).toEqual([
+      ["cjrm-j0.svg", "cjrm-j1.svg", "cjrm-k2.svg", "cjrm-d3.svg"],
+    ]);
+  });
+});
+
+describe("mergeSimilarFormGroups", () => {
+  const wikibookGroups = [
+    { forms: [{ shape: image("a.svg"), code: "a", shuo_ming: "a" }] },
+  ];
+  const extra = { shape: image("b.svg"), code: "b", shuo_ming: "b" };
+
+  it("adds an extending group's forms to the matching group", () => {
+    const merged = mergeSimilarFormGroups(wikibookGroups, [
+      { source: "own", extends: "A.svg", forms: [extra] },
+    ]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].forms.map((f) => f.code)).toEqual(["a", "b"]);
+    expect(wikibookGroups[0].forms).toHaveLength(1);
+  });
+
+  it("appends a group without extends, and drops one whose base is gone", () => {
+    const standalone = { source: "own", forms: [extra, extra] };
+    const merged = mergeSimilarFormGroups(wikibookGroups, [
+      standalone,
+      { source: "own", extends: "missing.svg", forms: [extra] },
+    ]);
+    expect(merged).toEqual([wikibookGroups[0], standalone]);
   });
 });

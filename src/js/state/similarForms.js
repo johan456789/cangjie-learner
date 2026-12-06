@@ -26,3 +26,34 @@ export function findSimilarFormsComparison(groups, targetFile, typedKey) {
   }
   return null;
 }
+
+/**
+ * mergeSimilarFormGroups
+ * Combine the wikibook groups with the self-written ones. A self-written
+ * group with `extends: "<file>"` adds its forms to the wikibook group that
+ * contains that file, so the shapes end up in one group; any other
+ * self-written group is appended as a group of its own.
+ *
+ * @param {Array<{forms: Object[]}>} wikibookGroups
+ * @param {Array<{forms: Object[], extends?: string}>} ownGroups
+ * @returns {Array<{forms: Object[]}>} new groups; the inputs are not changed
+ */
+export function mergeSimilarFormGroups(wikibookGroups, ownGroups) {
+  const merged = (wikibookGroups ?? []).map((group) => ({
+    ...group,
+    forms: [...(group?.forms ?? [])],
+  }));
+  for (const ownGroup of ownGroups ?? []) {
+    const extendedFile = ownGroup?.extends?.toLowerCase();
+    const base =
+      extendedFile &&
+      merged.find((group) =>
+        group.forms.some(
+          (form) => form.shape?.file?.toLowerCase() === extendedFile
+        )
+      );
+    if (base) base.forms.push(...(ownGroup.forms ?? []));
+    else if (!extendedFile) merged.push(ownGroup);
+  }
+  return merged;
+}
