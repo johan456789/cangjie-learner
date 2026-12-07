@@ -25,10 +25,12 @@ const PATHS = {
   svgDir: "../輔助字形/",
 };
 // ?storage=<name> keeps pairings apart from the real ones, e.g. for testing
-const STORAGE_KEY = (() => {
-  const name = new URLSearchParams(location.search).get("storage");
-  return name ? `cjl.auxFormSlots.v1.${name}` : "cjl.auxFormSlots.v1";
-})();
+const STORAGE_NAME = new URLSearchParams(location.search).get("storage");
+const STORAGE_KEY = STORAGE_NAME ? `cjl.auxFormSlots.v1.${STORAGE_NAME}` : "cjl.auxFormSlots.v1";
+// The segmentation tool's edits, which may be newer than component_labels.json
+const SEGMENTATION_STORAGE_KEY = STORAGE_NAME
+  ? `cjl.componentLabels.v1.${STORAGE_NAME}`
+  : "cjl.componentLabels.v1";
 const MAX_HISTORY = 200;
 const SLOT_COLORS = ["#e5484d", "#3e63dd", "#30a46c", "#8e4ec6", "#f76b15"];
 const UNASSIGNED_COLOR = "#d4d4cf";
@@ -149,8 +151,30 @@ function writeLocalLabels(file) {
   }
 }
 
+/** Take the segmentation tool's stored edits wherever they are newer than the file */
+function mergeStoredSegmentations(stored) {
+  for (const [key, segmentation] of Object.entries(stored)) {
+    if (!isNewer(app.segmentations[key], segmentation)) app.segmentations[key] = segmentation;
+  }
+}
+
+function readStoredSegmentations() {
+  try {
+    return JSON.parse(localStorage.getItem(SEGMENTATION_STORAGE_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+
 window.addEventListener("storage", (event) => {
-  if (event.key !== STORAGE_KEY || !event.newValue) return;
+  if (!event.newValue) return;
+  if (event.key === SEGMENTATION_STORAGE_KEY) {
+    // Edited in the segmentation tool in another tab: show it right away
+    mergeStoredSegmentations(JSON.parse(event.newValue));
+    render();
+    return;
+  }
+  if (event.key !== STORAGE_KEY) return;
   const stored = JSON.parse(event.newValue);
   for (const [key, label] of Object.entries(stored)) {
     if (!isNewer(app.localLabels[key], label)) app.localLabels[key] = label;
@@ -569,6 +593,7 @@ async function init() {
   app.rowsByLetter = rowsByLetter;
   app.examplesByForm = examplesByForm;
   app.segmentations = segmentations;
+  mergeStoredSegmentations(readStoredSegmentations());
   app.fileLabels = fileLabels;
   app.localLabels = readLocalLabels();
   bindEvents();
