@@ -17,7 +17,7 @@ This is a static ES Modules web app; no Node build is required.
 - Start a simple HTTP server (modules require http://, not file://):
   - macOS example:
     - `cd cangjie-learner`
-    - `python -m http.server 5520`
+    - `uv run serve.py` (port 5520, no browser caching; `python -m http.server 5520` also works)
   - Open `http://localhost:5520/keyExercise.html`.
 
 - Optional: Python utilities (assets/data) are run with uv:
