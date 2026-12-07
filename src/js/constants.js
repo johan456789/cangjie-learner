@@ -141,6 +141,8 @@ export const INVALID_KEY_REGEX = /[^a-z]/;
 export const TIMINGS = {
   pressMs: 150,
   overlayDelayMs: 200,
+  // 單字: how long the finished, fully coloured glyph stays before the next quest
+  charCompletePauseMs: 500,
 };
 
 // Local storage keys / prefixes

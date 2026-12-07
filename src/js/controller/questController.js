@@ -144,6 +144,7 @@ const app = {
     questById: new Map(),
     current: null, // the quest on screen
     glyphById: new Map(), // parsed 字例 SVGs
+    pauseTimer: null, // set while the finished glyph is shown
   },
   // Track radical-mode round state for per-round weight adjustment
   radicalRound: null,
@@ -370,6 +371,8 @@ export const controller = {
     const mode = app.state.mode;
     // 單字 quests are still loading
     if (mode === "char" && !app.char.current) return false;
+    // A key during the pause on a finished glyph starts the next quest
+    if (mode === "char" && app.char.pauseTimer) endCharPause();
     const index = stateApi.compareInput(app.state, input);
     const completed = index >= app.state.nowCharacter.length;
     logTypedKey(app.lastInput, input, index);
@@ -417,8 +420,11 @@ export const controller = {
         selectAndRenderNextRadical();
         input = "";
       } else {
-        selectAndRenderNextChar();
-        input = "";
+        // Show the fully coloured glyph a moment before the next quest
+        startCharPause();
+        app.lastInput = "";
+        updateIndicators(input);
+        return completed;
       }
     }
 
@@ -432,6 +438,7 @@ export const controller = {
       mode: isRadicalMode ? "radical" : "char",
       categoryKey: categoryKey,
     });
+    cancelCharPause();
     app.state = res.state;
     app.lastInput = "";
 
@@ -458,6 +465,7 @@ export const controller = {
     } catch (e) {}
   },
   setAuxMode: async function (categoryKey) {
+    cancelCharPause();
     await ensureAuxDataLoaded();
     // In aux mode, set unified mode to 'aux'
     const res = stateApi.setMode(app.state, {
@@ -854,6 +862,22 @@ function selectAndRenderNextChar() {
       updateIndicators(app.lastInput);
     })
     .catch(() => {});
+}
+
+function startCharPause() {
+  cancelCharPause();
+  app.char.pauseTimer = setTimeout(endCharPause, TIMINGS.charCompletePauseMs);
+}
+
+function cancelCharPause() {
+  clearTimeout(app.char.pauseTimer);
+  app.char.pauseTimer = null;
+}
+
+function endCharPause() {
+  cancelCharPause();
+  selectAndRenderNextChar();
+  updateIndicators(app.lastInput);
 }
 
 function renderCharQuest(quest, glyph) {
