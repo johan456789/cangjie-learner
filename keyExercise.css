@@ -825,6 +825,22 @@ hr {
 	margin: 0 0.1em;
 }
 
+/* Footnotes of a 說明, folded under it */
+#auxReview .shuo-ming-notes {
+	margin-top: 0.4em;
+	font-size: 0.85em;
+	color: #555;
+}
+
+#auxReview .shuo-ming-notes summary {
+	cursor: pointer;
+	width: fit-content;
+}
+
+#auxReview .shuo-ming-notes p {
+	margin: 0.3em 0 0;
+}
+
 #auxReview .aux-review-empty {
 	color: #555;
 }

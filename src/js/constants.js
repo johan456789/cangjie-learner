@@ -42,6 +42,7 @@ export const CLASSES = {
   auxReviewEmpty: "aux-review-empty",
   auxReviewGlyphs: "aux-review-glyphs",
   visuallyHidden: "visually-hidden",
+  shuoMingNotes: "shuo-ming-notes",
 };
 
 // Custom properties set from JS
@@ -165,6 +166,12 @@ export const SIMILAR_FORMS_TEXT = {
   title: "相近字形辨析",
   targetRole: "正確答案",
   confusedRole: "易混淆",
+};
+
+// Footnotes (<ref>) of a 說明, shown folded under it
+export const SHUO_MING_TEXT = {
+  notesSummary: "註解",
+  sourceLink: "來源",
 };
 
 // Radical pools (kept identical to original logic)

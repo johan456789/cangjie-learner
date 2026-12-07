@@ -424,6 +424,21 @@ a.button {
   font-size: 0.85rem;
 }
 
+/* Footnotes of a 說明, folded under it */
+.note-details {
+  margin: 4px 0 2px;
+}
+
+.note-details summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.note-details p {
+  margin: 4px 0 0;
+  line-height: 1.5;
+}
+
 .example-list {
   display: flex;
   flex-wrap: wrap;

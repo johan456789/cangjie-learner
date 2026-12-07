@@ -1,6 +1,6 @@
 // Auxiliary view: renders panel with fuzhu strip and explanation
 
-import { SELECTORS, CLASSES, SIMILAR_FORMS_TEXT } from "../constants.js";
+import { SELECTORS, CLASSES, SIMILAR_FORMS_TEXT, SHUO_MING_TEXT } from "../constants.js";
 import { auxSvgUrl } from "./auxSvgSource.js";
 
 let dom = null;
@@ -41,67 +41,97 @@ export function setAuxPanelVisible(show) {
   dom.panel.style.display = show ? "block" : "none";
 }
 
+const REF_PATTERN = /<ref[^>]*>([\s\S]*?)<\/ref>/gi;
+const SELF_CLOSING_REF_PATTERN = /<ref[^>]*\/>/gi;
+const FILE_NAMESPACES = "File|Image|檔案|文件|圖像|圖片";
+// [[File:x.svg|22px]], or an external link [https://… label]
+const INLINE_PATTERN = new RegExp(
+  `\\[\\[\\s*(?:${FILE_NAMESPACES})\\s*:\\s*([^|\\]]+)\\s*(?:\\|([^\\]]*))?\\]\\]` +
+    `|\\[(https?:\\/\\/[^\\s\\]]+)(?:\\s+([^\\]]+))?\\]`,
+  "gi"
+);
+
+function createInlineSvg(fileName, options) {
+  const img = document.createElement("img");
+  img.className = CLASSES.inlineSvg;
+  img.alt = fileName || "svg";
+  img.decoding = "async";
+  img.referrerPolicy = "no-referrer";
+  img.src = auxSvgUrl(fileName);
+  // A size like 22px in the options sets the height
+  const sizeMatch = /([0-9]{1,3})\s*px/i.exec(options);
+  if (sizeMatch) img.style.height = `${parseInt(sizeMatch[1], 10)}px`;
+  return img;
+}
+
+function createExternalLink(url, label) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.textContent = label || SHUO_MING_TEXT.sourceLink;
+  return link;
+}
+
+/** Inline wikitext (images, external links, text) as a fragment */
+function renderInlineWikitext(text) {
+  // -{…}- only stops MediaWiki's script conversion; keep what is inside
+  const plain = text.replace(/-\{([\s\S]*?)\}-/g, "$1");
+  const frag = document.createDocumentFragment();
+  let lastIndex = 0;
+  for (const match of plain.matchAll(INLINE_PATTERN)) {
+    const preceding = plain.slice(lastIndex, match.index);
+    if (preceding) frag.appendChild(document.createTextNode(preceding));
+    const [, fileName, options, url, label] = match;
+    frag.appendChild(
+      url
+        ? createExternalLink(url, (label || "").trim())
+        : createInlineSvg((fileName || "").trim(), (options || "").trim())
+    );
+    lastIndex = match.index + match[0].length;
+  }
+  const tail = plain.slice(lastIndex);
+  if (tail) frag.appendChild(document.createTextNode(tail));
+  return frag;
+}
+
+/** The footnotes, folded into a <details> so the 說明 itself stays short */
+function renderNotesDisclosure(notes) {
+  const details = document.createElement("details");
+  details.className = CLASSES.shuoMingNotes;
+  const summary = document.createElement("summary");
+  summary.textContent = SHUO_MING_TEXT.notesSummary;
+  details.appendChild(summary);
+  for (const note of notes) {
+    const paragraph = document.createElement("p");
+    paragraph.appendChild(renderInlineWikitext(note));
+    details.appendChild(paragraph);
+  }
+  return details;
+}
+
 /**
  * Convert a subset of MediaWiki wikitext embedded in shuo_ming into DOM nodes.
  * - Replaces [[Image:*.svg|22px]] (and localized File namespaces) with inline <img>
- * - Strips <ref>...</ref> blocks (and self-closing variants)
+ * - Removes <ref>...</ref> footnotes, or with showNotes folds them into a
+ *   <details> after the text
  *
  * @param {HTMLElement} container
  * @param {string} wikitext
+ * @param {{showNotes?: boolean}} [options]
  */
-export function renderShuoMingWikitext(container, wikitext) {
+export function renderShuoMingWikitext(container, wikitext, { showNotes = false } = {}) {
   if (!container) return;
-  const text = typeof wikitext === "string" ? wikitext : "";
+  // Self-closing refs first, so <ref name="a"/> is not read as an opening tag
+  const text = (typeof wikitext === "string" ? wikitext : "").replace(SELF_CLOSING_REF_PATTERN, "");
+  const notes = [...text.matchAll(REF_PATTERN)]
+    .map((match) => match[1].trim())
+    .filter(Boolean);
+  const withoutRefs = text.replace(REF_PATTERN, "");
 
-  // Strip <ref> ... </ref> (including attributes) and self-closing <ref/>
-  const withoutRefs = text
-    .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, "")
-    .replace(/<ref[^>]*\/>/gi, "");
-
-  // Build a fragment by scanning for [[File:...]] style inclusions
-  const frag = document.createDocumentFragment();
-  const fileNamespaces = "File|Image|檔案|文件|圖像|圖片";
-  const re = new RegExp(
-    "\\[\\[\\s*(?:(?:" +
-      fileNamespaces +
-      "))\\s*:\\s*([^|\\]]+)\\s*(?:\\|([^\\]]*))?\\]\\]",
-    "gi"
-  );
-
-  let lastIndex = 0;
-  let match;
-  while ((match = re.exec(withoutRefs))) {
-    const preceding = withoutRefs.slice(lastIndex, match.index);
-    if (preceding) frag.appendChild(document.createTextNode(preceding));
-
-    const fileName = (match[1] || "").trim();
-    const options = (match[2] || "").trim();
-
-    const img = document.createElement("img");
-    img.className = CLASSES.inlineSvg;
-    img.alt = fileName || "svg";
-    img.decoding = "async";
-    img.referrerPolicy = "no-referrer";
-    img.src = auxSvgUrl(fileName);
-
-    // Try to read a size like 22px from options; default to 1em height
-    let heightPx = null;
-    const sizeMatch = /([0-9]{1,3})\s*px/i.exec(options);
-    if (sizeMatch) {
-      heightPx = parseInt(sizeMatch[1], 10);
-    }
-    if (heightPx && Number.isFinite(heightPx))
-      img.style.height = heightPx + "px";
-
-    frag.appendChild(img);
-    lastIndex = re.lastIndex;
-  }
-  const tail = withoutRefs.slice(lastIndex);
-  if (tail) frag.appendChild(document.createTextNode(tail));
-
-  // Replace container content safely
   container.textContent = "";
-  container.appendChild(frag);
+  container.appendChild(renderInlineWikitext(withoutRefs));
+  if (showNotes && notes.length > 0) container.appendChild(renderNotesDisclosure(notes));
 }
 
 /**

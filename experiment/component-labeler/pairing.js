@@ -82,21 +82,34 @@ const app = {
 const escapeHtml = (text) =>
   text.replace(/[&<>"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
 
-/** The table's 說明 as HTML: wiki images become inline images, refs go */
+// [[Image:x.svg|22px]], or an external link [https://… label]
+const INLINE_WIKITEXT = /\[\[(?:Image|File|圖像|文件):([^|\]]+)[^\]]*\]\]|\[(https?:\/\/[^\s\]]+)(?:\s+([^\]]+))?\]/gi;
+
+function inlineHtml(wikitext) {
+  // -{…}- only stops MediaWiki's script conversion; keep what is inside
+  const text = wikitext.replace(/-\{([\s\S]*?)\}-/g, "$1");
+  let html = "";
+  let lastIndex = 0;
+  for (const match of text.matchAll(INLINE_WIKITEXT)) {
+    const [whole, image, url, label] = match;
+    html += escapeHtml(text.slice(lastIndex, match.index));
+    html += image
+      ? `<img class="note-image" src="${PATHS.svgDir}${encodeURI(image.trim())}" alt="">`
+      : `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label?.trim() || "來源")}</a>`;
+    lastIndex = match.index + whole.length;
+  }
+  return html + escapeHtml(text.slice(lastIndex));
+}
+
+/** A 說明 as HTML; its <ref> footnotes fold into a <details> after the text */
 function noteHtml(wikitext = "") {
-  const text = wikitext
-    .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, "")
-    .replace(/<ref[^>]*\/>/gi, "")
-    .trim();
-  return text
-    .split(/(\[\[(?:Image|File|圖像|文件):[^\]]+\]\])/i)
-    .map((part) => {
-      const image = part.match(/^\[\[(?:Image|File|圖像|文件):([^|\]]+)/i);
-      return image
-        ? `<img class="note-image" src="${PATHS.svgDir}${encodeURI(image[1].trim())}" alt="">`
-        : escapeHtml(part);
-    })
-    .join("");
+  const text = wikitext.replace(/<ref[^>]*\/>/gi, "");
+  const refPattern = /<ref[^>]*>([\s\S]*?)<\/ref>/gi;
+  const notes = [...text.matchAll(refPattern)].map((match) => match[1].trim()).filter(Boolean);
+  const main = inlineHtml(text.replace(refPattern, "").trim());
+  if (notes.length === 0) return main;
+  const paragraphs = notes.map((note) => `<p>${inlineHtml(note)}</p>`).join("");
+  return `${main}<details class="note-details"><summary>註解</summary>${paragraphs}</details>`;
 }
 
 function readTable(auxForms) {
