@@ -2,7 +2,8 @@
 // into "contour groups" (an outer outline plus the holes inside it), and
 // renders a group/region labelling as coloured SVG.
 //
-// Kept free of labeller UI so the quest view can reuse it.
+// Shared by the labelling tools in experiment/component-labeler and the
+// 單字 quest, which colours each component as its key is typed.
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const BLACK_FILLS = new Set(["", "#000", "#000000", "black", "none"]);

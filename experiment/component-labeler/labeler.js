@@ -14,7 +14,7 @@
 //     updatedAt: 1765000000000             // ms; the newer of file/browser wins
 //   }
 
-import { parseGlyph, renderLabelledGlyph } from "./glyphGeometry.js";
+import { parseGlyph, renderLabelledGlyph } from "../../src/js/view/glyphGeometry.js";
 
 const PATHS = {
   auxForms: "../auxiliary_forms.json",
