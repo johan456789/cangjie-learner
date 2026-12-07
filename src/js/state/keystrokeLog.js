@@ -5,7 +5,8 @@
 import { STORAGE_KEYS } from "../constants.js";
 
 export const MAX_LOG_ENTRIES = 10000;
-export const CONFUSION_MATRIX_MODES = ["radical", "aux"];
+// 單字 counts too: each of its keys is paired with the 輔助字形 it stands for
+export const CONFUSION_MATRIX_MODES = ["radical", "aux", "char"];
 export const CANGJIE_KEYS = [..."abcdefghijklmnopqrstuvwxy"];
 
 const LOG_KEY = STORAGE_KEYS.keystrokeLog;

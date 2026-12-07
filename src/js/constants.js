@@ -105,7 +105,7 @@ export const STATS_TEXT = {
   confusionLine: (expected, typed, count) =>
     `${expected} 按成 ${typed}：${count} 次`,
   noConfusions: "還沒有按錯的紀錄",
-  noMatrixData: "在字根或輔助字形模式練習後，這裡會顯示混淆矩陣",
+  noMatrixData: "練習後，這裡會顯示混淆矩陣",
   matrixCorner: "正確＼按下",
   entriesTitle: (expected, typed, count) =>
     `${expected} 按成 ${typed}：${count} 次，由新到舊`,

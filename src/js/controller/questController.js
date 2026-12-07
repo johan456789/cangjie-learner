@@ -215,11 +215,17 @@ function logTypedKey(previousInput, input, mismatchIndex) {
   if (!expected) return;
   const typed = input.charAt(position);
   const mode = app.state.mode;
+  const quest = describeCurrentQuest();
+  // 單字: the 輔助字形 this key stands for in the character, as aux mode logs
+  if (mode === "char") {
+    const auxForm = (app.aux.formsByChar[quest.quest] || [])[position];
+    if (auxForm) quest.auxForm = auxForm;
+  }
   recordKeystroke({
     mode: mode,
     attemptId: app.attemptId,
     category: mode === "char" ? null : app.state.activeCategoryKey,
-    ...describeCurrentQuest(),
+    ...quest,
     position: position,
     expected: expected,
     typed: typed,

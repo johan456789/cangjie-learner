@@ -61,16 +61,18 @@ describe("keystrokeLog", () => {
     expect(getKeystrokeLog()).toHaveLength(1);
   });
 
-  it("builds a confusion matrix from radical and aux keystrokes only", () => {
+  it("builds a confusion matrix from radical, aux and char keystrokes", () => {
     recordKeystroke(keystroke());
     recordKeystroke(keystroke({ typed: "b", isCorrect: false }));
     recordKeystroke(keystroke({ mode: "aux", typed: "b", isCorrect: false }));
     recordKeystroke(keystroke({ mode: "char", typed: "c", isCorrect: false }));
+    recordKeystroke(keystroke({ mode: "other", typed: "d", isCorrect: false }));
     const matrix = buildConfusionMatrix();
     expect(Object.keys(matrix)).toEqual(CANGJIE_KEYS);
     expect(matrix.a.a).toBe(1);
     expect(matrix.a.b).toBe(2);
-    expect(matrix.a.c).toBe(0);
+    expect(matrix.a.c).toBe(1);
+    expect(matrix.a.d).toBe(0);
   });
 
   it("creates increasing attempt IDs, even within one millisecond", () => {
@@ -176,18 +178,23 @@ describe("keystrokeLog", () => {
     );
     recordKeystroke(keystroke());
     recordKeystroke(
-      keystroke({ mode: "char", typed: "b", quest: "char", isCorrect: false }),
+      keystroke({ mode: "other", typed: "b", quest: "other", isCorrect: false }),
+    );
+    recordKeystroke(
+      keystroke({ mode: "char", typed: "b", quest: "明", isCorrect: false }),
     );
     recordKeystroke(
       keystroke({ typed: "b", quest: "second", isCorrect: false }),
     );
     const entries = findConfusionEntries(getKeystrokeLog(), "a", "b");
-    expect(entries.map((entry) => entry.quest)).toEqual(["second", "first"]);
+    expect(entries.map((entry) => entry.quest)).toEqual(["second", "明", "first"]);
   });
 
-  it("can include other modes", () => {
+  it("can limit the matrix to some modes", () => {
+    recordKeystroke(keystroke({ typed: "b", isCorrect: false }));
     recordKeystroke(keystroke({ mode: "char", typed: "c", isCorrect: false }));
     const matrix = buildConfusionMatrix(getKeystrokeLog(), { modes: ["char"] });
+    expect(matrix.a.b).toBe(0);
     expect(matrix.a.c).toBe(1);
   });
 });
