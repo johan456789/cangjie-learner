@@ -9,6 +9,7 @@ import {
   AUX_SVG_BUNDLE_PATH,
   SIMILAR_FORMS_JSON_PATH,
   OWN_SIMILAR_FORMS_JSON_PATH,
+  AUX_FORM_SLOTS_JSON_PATH,
   STATS_TEXT,
   STORAGE_KEYS,
   CODE_TOGGLE_TEXT,
@@ -53,6 +54,12 @@ import {
   setAuxPanelVisible,
 } from "../view/auxiliaryView.js";
 import { setAuxSvgBundle } from "../view/auxSvgSource.js";
+import {
+  buildFormsByChar,
+  buildFormPlaces,
+  findCharMistakeHint,
+  isCharMistakeHintShown,
+} from "../state/charMistakeHint.js";
 import {
   registerCharacters as registerQuestCharacters,
   adjustByOutcome,
@@ -133,6 +140,8 @@ const app = {
     letterToRows: null,
     current: null, // selection detail
     similarFormGroups: [], // 相近字形辨析 groups (loaded JSON)
+    formsByChar: {}, // 單字: character → the 輔助字形 file of each code key
+    formPlaces: {}, // 輔助字形 file → its table row, for the 單字 mistake hint
   },
   // Track radical-mode round state for per-round weight adjustment
   radicalRound: null,
@@ -253,6 +262,8 @@ export function init() {
   });
 
   updateIndicators("");
+  // 單字 mistakes show the key's 輔助字形, which needs the aux data
+  ensureAuxDataLoaded().catch(() => {});
 }
 
 function mapLabels(code, labels) {
@@ -297,6 +308,7 @@ function updateIndicators(input) {
         ? performance.now()
         : 0;
     questBarView.applyQuestIndicators(data);
+    if (app.state.mode === "char") applyCharMistakeHint(rafState.lastInput);
     if (app.state.mode === "aux") {
       const current = app.aux.current;
       if (current) {
@@ -306,7 +318,10 @@ function updateIndicators(input) {
           currentFuzhuIndex: current.fuzhuIndex,
           shuoMingHtml: current.shuoMingHtml || "",
           similarForms: data.radicalWrong
-            ? buildSimilarFormRows(current, rafState.lastInput)
+            ? buildSimilarFormRows(
+                (current.fuzhuFiles || [])[current.fuzhuIndex],
+                rafState.lastInput.charAt(0)
+              )
             : [],
         });
       }
@@ -813,16 +828,61 @@ function ensureAuxDataLoaded() {
 }
 
 async function loadAuxData() {
-  const [json, , similarFormGroups] = await Promise.all([
+  const [json, , similarFormGroups, formSlots] = await Promise.all([
     fetch(AUX_JSON_PATH).then((res) => res.json()),
     loadAuxSvgBundle(),
     loadSimilarFormGroups(),
+    loadAuxFormSlots(),
   ]);
   // Set together, so no caller sees data without its lookup tables
   app.aux.letterToRows = buildLetterToRows(json);
   app.aux.similarFormGroups = similarFormGroups;
+  app.aux.formsByChar = buildFormsByChar(formSlots);
+  app.aux.formPlaces = buildFormPlaces(app.aux.letterToRows);
   app.aux.data = json || {};
   return app.aux.data;
+}
+
+// The 單字 mistake hint is supplementary: 單字 still works without it
+async function loadAuxFormSlots() {
+  try {
+    const res = await fetch(AUX_FORM_SLOTS_JSON_PATH);
+    return res.ok ? await res.json() : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function findCurrentCharMistakeHint(input) {
+  return findCharMistakeHint({
+    input: input,
+    mistakeIndex: stateApi.compareInput(app.state, input),
+    character: (app.state.lastPickedCharacter || "").charAt(0),
+    formsByChar: app.aux.formsByChar,
+    formPlaces: app.aux.formPlaces,
+  });
+}
+
+function applyCharMistakeHint(input) {
+  const hint = findCurrentCharMistakeHint(input);
+  const similarForms = hint ? buildSimilarFormRows(hint.form, hint.typedKey) : [];
+  const isShown = isCharMistakeHintShown({
+    hint: hint,
+    similarFormCount: similarForms.length,
+    isCodeHidden: app.isCodeHidden,
+  });
+  if (!isShown) {
+    setAuxPanelVisible(false);
+    return;
+  }
+  applyAuxDetails({
+    show: true,
+    fuzhuFiles: hint.place.fuzhuFiles,
+    currentFuzhuIndex: hint.place.fuzhuIndex,
+    shuoMingHtml: hint.place.shuoMingHtml,
+    similarForms: similarForms,
+  });
+  setAuxPanelVisible(true);
 }
 
 // The SVG bundle is built at deploy time; without it (e.g. local dev) the
@@ -857,11 +917,9 @@ async function loadSimilarFormGroupFile(path) {
 
 /**
  * Rows for the 相近字形辨析 comparison when the wrong key belongs to a
- * look-alike of the current auxiliary form; empty when it does not.
+ * look-alike of the target auxiliary form; empty when it does not.
  */
-function buildSimilarFormRows(currentAux, input) {
-  const targetFile = (currentAux.fuzhuFiles || [])[currentAux.fuzhuIndex];
-  const typedKey = (input || "").charAt(0);
+function buildSimilarFormRows(targetFile, typedKey) {
   const comparison = findSimilarFormsComparison(
     app.aux.similarFormGroups,
     targetFile,

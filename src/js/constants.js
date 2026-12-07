@@ -160,6 +160,8 @@ export const SIMILAR_FORMS_JSON_PATH = "experiment/similar_forms.json";
 // 相近字形辨析 written for this app, not taken from the wikibook (every group
 // in it is marked "source": "own"); see ONBOARDING.md
 export const OWN_SIMILAR_FORMS_JSON_PATH = "experiment/similar_forms_own.json";
+// For each 字例, the 輔助字形 each code key uses; made in experiment/component-labeler
+export const AUX_FORM_SLOTS_JSON_PATH = "experiment/aux_form_slots.json";
 
 // UI text for 相近字形辨析 (shown when a similar-looking form's key is pressed)
 export const SIMILAR_FORMS_TEXT = {
