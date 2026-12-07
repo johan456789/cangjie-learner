@@ -711,8 +711,9 @@ function goTo(index) {
   const label = currentLabel();
   if (app.activeSlot !== null && app.activeSlot >= label.code.length) app.activeSlot = 0;
   if (app.mode === "edit") autoSelectRegion();
-  // The hash keeps the character across reloads
+  // The hash keeps the character across reloads and the switch to 輔助字形配對
   history.replaceState(null, "", `#${currentEntry().file}`);
+  $("#switch-task").href = `pairing.html${location.search}#${currentEntry().file}`;
   renderList();
   renderEditor();
   elements.list.querySelector(".is-current")?.scrollIntoView({ block: "nearest" });

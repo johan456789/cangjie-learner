@@ -316,3 +316,170 @@ input[type="text"] {
   margin-right: 6px;
   vertical-align: -0.05em;
 }
+
+a.button {
+  text-decoration: none;
+}
+
+/* ===== 輔助字形配對 ===== */
+
+.code-label {
+  font-size: 1.2rem;
+  letter-spacing: 0.15em;
+}
+
+.warning {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #fff4e0;
+  color: #8a5300;
+}
+
+.pairing-row {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.pairing-glyph {
+  flex: none;
+  width: 260px;
+  aspect-ratio: 1;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.slot-cards {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.slot-card {
+  background: var(--panel);
+  border: 2px solid;
+  border-radius: 8px;
+  padding: 6px 10px 8px;
+  opacity: 0.8;
+}
+
+.slot-card.is-active {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--text);
+}
+
+.slot-card header {
+  margin-bottom: 4px;
+}
+
+.slot-card .swatch {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: 2px;
+  margin-right: 4px;
+  vertical-align: -0.05em;
+}
+
+.slot-body {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.slot-strokes {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.candidates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+/* One table row of 輔助字形 */
+.candidate-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  background: #f1f1ed;
+}
+
+.form-examples {
+  flex-basis: 100%;
+  margin-top: 2px;
+  padding: 4px 6px 6px;
+  border-left: 3px solid var(--slot-color);
+  font-size: 0.85rem;
+}
+
+.example-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.example {
+  padding: 1px;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.example img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.example.is-current {
+  outline: 2px solid var(--accent);
+}
+
+.candidate {
+  position: relative;
+  background: var(--panel);
+  padding: 2px;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.candidate img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.candidate[aria-pressed="true"] {
+  border: 3px solid var(--slot-color);
+  background: #f3f3ef;
+}
+
+.candidate .rank {
+  position: absolute;
+  top: 1px;
+  right: 3px;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.note-image {
+  width: 1.3em;
+  height: 1.3em;
+  vertical-align: -0.3em;
+}

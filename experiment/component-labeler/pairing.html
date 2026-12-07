@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>輔助字形配對</title>
+    <link rel="stylesheet" href="labeler.css" />
+  </head>
+  <body>
+    <header class="toolbar">
+      <h1>輔助字形配對</h1>
+      <a id="switch-task" class="button" href="index.html" title="切換到部件分割（同一個字）">部件分割 →</a>
+      <select id="filter" title="篩選">
+        <option value="all">全部</option>
+        <option value="todo">未完成</option>
+        <option value="done">已完成</option>
+      </select>
+      <span id="progress" class="muted"></span>
+      <span class="spacer"></span>
+      <button id="export" type="button">匯出 JSON</button>
+      <button id="copy" type="button">複製 JSON</button>
+      <label class="button">
+        匯入<input id="import" type="file" accept="application/json" hidden />
+      </label>
+      <button id="discard" type="button" title="清除瀏覽器裡的修改，回到 aux_form_slots.json">
+        清除本機修改
+      </button>
+    </header>
+
+    <div class="layout">
+      <nav id="list" class="list" aria-label="字例"></nav>
+
+      <main class="editor">
+        <div class="title-row">
+          <button id="prev" type="button" title="上一個 (←)">←</button>
+          <h2><span id="char"></span> <small id="file" class="muted"></small></h2>
+          <button id="next" type="button" title="下一個 (→)">→</button>
+          <span id="code" class="code-label"></span>
+          <label class="done-toggle"><input id="done" type="checkbox" /> 完成 (D)</label>
+        </div>
+        <p id="warning" class="warning" hidden></p>
+
+        <div class="pairing-row">
+          <svg id="glyph" class="pairing-glyph" xmlns="http://www.w3.org/2000/svg"></svg>
+          <div id="slot-cards" class="slot-cards"></div>
+        </div>
+        <p class="muted help">
+          每一碼選它用的是哪個輔助字形。點縮圖選取；1–5 切換碼位，↑／↓ 在該碼的候選間移動。<br />
+          框線較粗的是目前的選擇；「2」「3」標的是比對分數第二、三名。<br />
+          ⌘Z／Ctrl+Z（或 Z）復原，⌘⇧Z／Ctrl+Shift+Z（或 Shift+Z）重做。←／→ 換字，D 完成。
+        </p>
+      </main>
+    </div>
+
+    <script type="module" src="pairing.js"></script>
+  </body>
+</html>
