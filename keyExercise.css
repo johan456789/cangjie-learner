@@ -65,6 +65,13 @@ div#questAlphabet span.questCharacter img {
 	margin: 0 auto;
 }
 
+/* 單字: the 字例 drawn inline, so each component can take its key's colour */
+div#questAlphabet span.questCharacter svg.quest-glyph {
+	width: 1.3em;
+	height: 1.3em;
+	display: block;
+}
+
 /* 單字 mode: every code slot keeps its size, filled or not, so neither the
    code length nor 隱藏字碼 moves the layout */
 div#questAlphabet.fixed-code-slots span:not(.questCharacter) {

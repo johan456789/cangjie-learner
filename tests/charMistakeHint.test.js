@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  buildFormsByChar,
   buildFormPlaces,
   findCharMistakeHint,
   isCharMistakeHintShown,
@@ -9,14 +8,6 @@ import {
 
 const readJson = (path) =>
   JSON.parse(readFileSync(new URL(path, import.meta.url)));
-
-const slot = (form) => ({ form, source: "match" });
-
-const formSlots = {
-  "cjem-a0-1.svg": { char: "明", code: "ab", slots: [slot("a0.svg"), slot("b0.svg")] },
-  "cjem-a0-9.svg": { char: "明", code: "ab", slots: [slot("a1.svg"), slot("b1.svg")] },
-  "cjem-b0-1.svg": { char: "朋", code: "bb", slots: [slot("b0.svg"), slot("b2.svg")] },
-};
 
 const letterToRows = {
   a: {
@@ -31,20 +22,6 @@ const letterToRows = {
     ],
   },
 };
-
-describe("buildFormsByChar", () => {
-  it("lists the form of each code key, keeping a character's first 字例", () => {
-    expect(buildFormsByChar(formSlots)).toEqual({
-      明: ["a0.svg", "b0.svg"],
-      朋: ["b0.svg", "b2.svg"],
-    });
-  });
-
-  it("tolerates missing data", () => {
-    expect(buildFormsByChar(undefined)).toEqual({});
-    expect(buildFormsByChar({ x: null, y: { code: "a" } })).toEqual({});
-  });
-});
 
 describe("buildFormPlaces", () => {
   it("places each form in its row, the first row winning", () => {
@@ -61,26 +38,28 @@ describe("buildFormPlaces", () => {
 
 describe("findCharMistakeHint", () => {
   const data = {
-    formsByChar: buildFormsByChar(formSlots),
+    forms: ["a0.svg", "b0.svg"],
     formPlaces: buildFormPlaces(letterToRows),
   };
 
   it("gives the form of the key that was typed wrong", () => {
-    const hint = findCharMistakeHint({ ...data, input: "ax", mistakeIndex: 1, character: "明" });
+    const hint = findCharMistakeHint({ ...data, input: "ax", mistakeIndex: 1 });
     expect(hint.form).toBe("b0.svg");
     expect(hint.typedKey).toBe("x");
     expect(hint.place.shuoMingHtml).toBe("月");
   });
 
   it("is null without a mistake", () => {
-    expect(findCharMistakeHint({ ...data, input: "ab", mistakeIndex: 2, character: "明" })).toBeNull();
-    expect(findCharMistakeHint({ ...data, input: "", mistakeIndex: 0, character: "明" })).toBeNull();
+    expect(findCharMistakeHint({ ...data, input: "ab", mistakeIndex: 2 })).toBeNull();
+    expect(findCharMistakeHint({ ...data, input: "", mistakeIndex: 0 })).toBeNull();
   });
 
-  it("is null without pairing data for the character or the key", () => {
-    expect(findCharMistakeHint({ ...data, input: "x", mistakeIndex: 0, character: "日" })).toBeNull();
+  it("is null without a form for the key", () => {
+    expect(findCharMistakeHint({ ...data, forms: [], input: "x", mistakeIndex: 0 })).toBeNull();
+    // 難 has no 輔助字形
+    expect(findCharMistakeHint({ ...data, forms: [null], input: "a", mistakeIndex: 0 })).toBeNull();
     // A key past the paired slots, e.g. typing on after the code is complete
-    expect(findCharMistakeHint({ ...data, input: "abx", mistakeIndex: 2, character: "明" })).toBeNull();
+    expect(findCharMistakeHint({ ...data, input: "abx", mistakeIndex: 2 })).toBeNull();
   });
 });
 

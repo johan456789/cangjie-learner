@@ -173,9 +173,10 @@ function renderAuxShape(file) {
   ];
 }
 
-// The quest as the learner saw it: a radical glyph, or the 輔助字形 image
+// The quest as the learner saw it: a radical or character glyph, or the
+// 字例 image (輔助字形 mode, and 單字 quests drawn from a 字例 SVG)
 function renderQuestCell(entry) {
-  if (entry.mode === "aux") {
+  if (entry.mode === "aux" || /\.svg$/i.test(entry.quest || "")) {
     return createElement("td", {}, renderAuxShape(entry.quest));
   }
   return createElement("td", {
