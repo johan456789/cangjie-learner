@@ -48,6 +48,7 @@ const SOURCE_NAMES = {
 const $ = (selector) => document.querySelector(selector);
 const elements = {
   list: $("#list"),
+  editor: $(".editor"),
   filter: $("#filter"),
   progress: $("#progress"),
   char: $("#char"),
@@ -273,6 +274,8 @@ function goTo(index) {
   app.activeSlot = 0;
   history.replaceState(null, "", `#${currentEntry().file}`);
   render();
+  // A new character starts at its first slot, so start at the top too
+  elements.editor.scrollTop = 0;
   elements.list.querySelector(".is-current")?.scrollIntoView({ block: "nearest" });
 }
 
