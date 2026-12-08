@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>字例部件標註</title>
+    <link rel="stylesheet" href="labeler.css" />
+  </head>
+  <body>
+    <header class="toolbar">
+      <h1>字例部件標註</h1>
+      <a id="switch-task" class="button" href="pairing.html" title="切換到輔助字形配對（同一個字）">輔助字形配對 →</a>
+      <select id="filter" title="篩選">
+        <option value="all">全部</option>
+        <option value="todo">未完成</option>
+        <option value="done">已完成</option>
+      </select>
+      <span id="progress" class="muted"></span>
+      <span class="spacer"></span>
+      <button id="export" type="button">匯出 JSON</button>
+      <button id="copy" type="button">複製 JSON</button>
+      <label class="button">
+        匯入<input id="import" type="file" accept="application/json" hidden />
+      </label>
+      <button id="discard" type="button" title="清除瀏覽器裡的修改，回到 component_labels.json">
+        清除本機修改
+      </button>
+    </header>
+
+    <div class="layout">
+      <nav id="list" class="list" aria-label="字例"></nav>
+
+      <main class="editor">
+        <div class="title-row">
+          <button id="prev" type="button" title="上一個 (←)">←</button>
+          <h2><span id="char"></span> <small id="file" class="muted"></small></h2>
+          <button id="next" type="button" title="下一個 (→)">→</button>
+          <label class="done-toggle"><input id="done" type="checkbox" /> 完成 (D)</label>
+        </div>
+
+        <div class="controls">
+          <label>
+            倉頡碼
+            <input id="code" type="text" autocomplete="off" spellcheck="false" maxlength="5" />
+          </label>
+          <div id="slots" class="slots" role="radiogroup" aria-label="字碼位置"></div>
+        </div>
+
+        <div class="controls">
+          <div class="modes" role="radiogroup" aria-label="工具">
+            <button type="button" data-mode="pick" title="點輪廓指定字碼 (V)">點選 V</button>
+            <button type="button" data-mode="box" title="拖曳方框裁切 (B)">方框 B</button>
+            <button type="button" data-mode="polygon" title="依序點出轉折點，點回第一個點完成 (P)">多邊形 P</button>
+            <button type="button" data-mode="edit" title="移動、增加、刪除區域的轉折點 (E)">調整 E</button>
+          </div>
+          <label><input id="numbers" type="checkbox" /> 顯示輪廓編號 (N)</label>
+        </div>
+
+        <div class="canvas-row">
+          <svg id="canvas" class="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
+          <aside class="side">
+            <div class="previews">
+              <svg id="preview-large" class="preview" xmlns="http://www.w3.org/2000/svg"></svg>
+              <svg id="preview-small" class="preview small" xmlns="http://www.w3.org/2000/svg"></svg>
+            </div>
+            <h3>裁切區域 <small class="muted">（上面的蓋住下面的，可拖曳排序）</small></h3>
+            <ol id="regions" class="regions"></ol>
+            <p class="muted help">
+              1–5 選字碼位置，0 清除。選 0 再畫方框／多邊形，框內會變回灰色（從字碼裡挖掉）。<br />
+              點選：點輪廓指定，再點一次取消。<br />
+              方框：拖曳出長方形。多邊形：依序點出轉折點，點回第一個點就完成。<br />兩者都只用在相連而要分開的輪廓上；後畫的覆蓋先畫的。<br />
+              調整：每個區域都直接顯示轉折點，不用先選取。拖曳白色轉折點移動，雙擊或右鍵刪除；方框拖曳邊可移動整條邊（角保持直角），多邊形拖曳邊上的小點新增轉折點；拖曳區域內部整個移動。按 1–5 選取該碼的區域（沒有就取消選取），Shift+1–5 把選取的區域改成該碼，Shift+0 改成灰色；在區域上按右鍵（任何模式、或右鍵區域列表）也能選它屬於哪一碼；Delete 刪除選取的轉折點或區域。<br />
+              ⌘Z／Ctrl+Z（或 Z）復原，⌘⇧Z／Ctrl+Shift+Z（或 Shift+Z）重做。每個動作都能復原，包括增刪、移動轉折點；畫多邊形途中則是一點一點退回。<br />
+              Esc 取消整個繪製。
+            </p>
+          </aside>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="labeler.js"></script>
+  </body>
+</html>

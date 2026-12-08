@@ -42,6 +42,8 @@ export const CLASSES = {
   auxReviewEmpty: "aux-review-empty",
   auxReviewGlyphs: "aux-review-glyphs",
   visuallyHidden: "visually-hidden",
+  shuoMingNotes: "shuo-ming-notes",
+  questGlyph: "quest-glyph",
 };
 
 // Custom properties set from JS
@@ -57,6 +59,7 @@ export const SELECTORS = {
   auxSimilarForms: ".similar-forms",
   inputBar: "#inputBar",
   backspaceKey: "#backspaceKey",
+  // The 字code list in keyExercise.html, which the app does not read for now
   characterList: "#character",
   modeSelect: "#modeSelect",
   categorySelect: "#categorySelect",
@@ -104,7 +107,7 @@ export const STATS_TEXT = {
   confusionLine: (expected, typed, count) =>
     `${expected} 按成 ${typed}：${count} 次`,
   noConfusions: "還沒有按錯的紀錄",
-  noMatrixData: "在字根或輔助字形模式練習後，這裡會顯示混淆矩陣",
+  noMatrixData: "練習後，這裡會顯示混淆矩陣",
   matrixCorner: "正確＼按下",
   entriesTitle: (expected, typed, count) =>
     `${expected} 按成 ${typed}：${count} 次，由新到舊`,
@@ -138,6 +141,8 @@ export const INVALID_KEY_REGEX = /[^a-z]/;
 export const TIMINGS = {
   pressMs: 150,
   overlayDelayMs: 200,
+  // 單字: how long the finished, fully coloured glyph stays before the next quest
+  charCompletePauseMs: 500,
 };
 
 // Local storage keys / prefixes
@@ -159,12 +164,31 @@ export const SIMILAR_FORMS_JSON_PATH = "experiment/similar_forms.json";
 // 相近字形辨析 written for this app, not taken from the wikibook (every group
 // in it is marked "source": "own"); see ONBOARDING.md
 export const OWN_SIMILAR_FORMS_JSON_PATH = "experiment/similar_forms_own.json";
+// For each 字例, the 輔助字形 each code key uses; made in experiment/component-labeler
+export const AUX_FORM_SLOTS_JSON_PATH = "experiment/aux_form_slots.json";
+// For each 字例, which code key each component of its SVG belongs to; made in
+// experiment/component-labeler
+export const COMPONENT_LABELS_JSON_PATH = "experiment/component_labels.json";
+
+// 單字 quest glyph: a component takes its key's colour once typed right. No
+// red among the key colours, since red marks the component of a wrong key
+export const QUEST_GLYPH_COLORS = {
+  keys: ["#3e63dd", "#30a46c", "#8e4ec6", "#f76b15", "#12a594"],
+  pending: "#cfcfcf",
+  wrong: "#e5484d",
+};
 
 // UI text for 相近字形辨析 (shown when a similar-looking form's key is pressed)
 export const SIMILAR_FORMS_TEXT = {
   title: "相近字形辨析",
   targetRole: "正確答案",
   confusedRole: "易混淆",
+};
+
+// Footnotes (<ref>) of a 說明, shown folded under it
+export const SHUO_MING_TEXT = {
+  notesSummary: "註解",
+  sourceLink: "來源",
 };
 
 // Radical pools (kept identical to original logic)

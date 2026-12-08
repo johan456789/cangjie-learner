@@ -2,6 +2,9 @@
 
 import { CLASSES, CSS_VARS, SELECTORS } from "../constants.js";
 import { auxSvgUrl } from "./auxSvgSource.js";
+import { renderLabelledGlyph } from "./glyphGeometry.js";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
 
 let dom = null;
 const prevState = {
@@ -18,6 +21,14 @@ const codeMask = {
   isCodeHidden: false,
   isRadicalMode: false,
   labels: [],
+  // 單字 SVG quest: each key's colour, for its radical once typed right
+  keyColors: null,
+};
+// 單字 SVG quest: the inline glyph, recoloured as keys are typed
+const questGlyph = {
+  svg: null,
+  glyph: null,
+  label: null,
 };
 // The box centres the line box, which sits on the primary (Latin monospace)
 // font's ascent/descent, but CJK glyphs fall back to another font whose
@@ -60,7 +71,10 @@ function ensureDomCache() {
 
 /**
  * renderQuestCharacter
- * @param {{radical:string, mappedLabels:string[], isRadicalMode:boolean, isAuxMode?:boolean, auxZiliFile?:string, isCodeHidden?:boolean}} args
+ * @param {{radical:string, mappedLabels:string[], isRadicalMode:boolean, isAuxMode?:boolean, auxZiliFile?:string, isCodeHidden?:boolean,
+ *   glyph?:{viewBox:string, groups:Array}, glyphLabel?:Object, keyColors?:string[]}} args
+ *   glyph: a 單字 字例 parsed by parseGlyph, drawn inline so applyQuestGlyphColors
+ *   can colour its components by glyphLabel; keyColors colour the radicals typed right
  */
 export function renderQuestCharacter(args) {
   ensureDomCache();
@@ -71,6 +85,11 @@ export function renderQuestCharacter(args) {
   const auxZiliFile = args && args.auxZiliFile;
   codeMask.isRadicalMode = isRadicalMode;
   codeMask.labels = mappedLabels.slice();
+  const glyph = (args && args.glyph) || null;
+  codeMask.keyColors = (glyph && args.keyColors) || null;
+  questGlyph.svg = null;
+  questGlyph.glyph = glyph;
+  questGlyph.label = glyph ? args.glyphLabel || {} : null;
   if (args && typeof args.isCodeHidden === "boolean")
     codeMask.isCodeHidden = args.isCodeHidden;
 
@@ -79,7 +98,15 @@ export function renderQuestCharacter(args) {
     const slot = dom.slots[0];
     // Clear existing content
     while (slot.firstChild) slot.removeChild(slot.firstChild);
-    if (isAuxMode && typeof auxZiliFile === "string" && auxZiliFile) {
+    if (glyph) {
+      const svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("viewBox", glyph.viewBox);
+      svg.setAttribute("class", CLASSES.questGlyph);
+      svg.setAttribute("aria-hidden", "true");
+      slot.appendChild(svg);
+      slot.style.removeProperty(GLYPH_OFFSET_PROPERTY);
+      questGlyph.svg = svg;
+    } else if (isAuxMode && typeof auxZiliFile === "string" && auxZiliFile) {
       const img = document.createElement("img");
       img.alt = auxZiliFile;
       img.decoding = "async";
@@ -110,6 +137,20 @@ export function renderQuestCharacter(args) {
   }
   renderCodeLabels();
   dom.container.classList.add(CLASSES.ready);
+}
+
+/**
+ * Colour the components of the 單字 quest glyph
+ * @param {(slot: number|null) => string} colorOfSlot slot: the code key a component belongs to
+ */
+export function applyQuestGlyphColors(colorOfSlot) {
+  if (!questGlyph.svg) return;
+  questGlyph.svg.innerHTML = renderLabelledGlyph(
+    questGlyph.glyph,
+    questGlyph.label,
+    colorOfSlot,
+    "quest-glyph"
+  );
 }
 
 /**
@@ -145,6 +186,11 @@ function renderCodeLabels() {
     else if (wrong.has(codeIndex))
       el.textContent = prevState.typedLabels[codeIndex] || "";
     else el.textContent = "";
+    // A radical typed right takes the colour of its component in the glyph
+    const keyColor = codeMask.keyColors && revealed.has(codeIndex)
+      ? codeMask.keyColors[codeIndex % codeMask.keyColors.length]
+      : "";
+    el.style.color = keyColor;
   }
 }
 
@@ -220,5 +266,5 @@ export function applyQuestIndicators(data) {
   prevState.radicalWrong = radicalWrong;
   prevState.typedLabels = (data && data.typedLabels) || [];
 
-  if (codeMask.isCodeHidden) renderCodeLabels();
+  if (codeMask.isCodeHidden || codeMask.keyColors) renderCodeLabels();
 }

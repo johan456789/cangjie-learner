@@ -35,8 +35,10 @@ The project uses ES modules, which require serving over HTTP (not `file://` prot
 
 ```sh
 cd cangjie-learner
-python -m http.server 5520
+uv run serve.py
 ```
+
+`serve.py` serves on port 5520 and sends `Cache-Control: no-store`, so a normal reload always loads edited JS and CSS. `python -m http.server 5520` also works, but the browser may keep running old scripts until a hard reload.
 
 ### Accessing the Application
 

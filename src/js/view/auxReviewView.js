@@ -65,7 +65,7 @@ function buildTable(rows) {
 
     const note = tr.insertCell();
     note.className = CLASSES.auxReviewNote;
-    renderShuoMingWikitext(note, row.shuo_ming);
+    renderShuoMingWikitext(note, row.shuo_ming, { showNotes: true });
   }
   return table;
 }

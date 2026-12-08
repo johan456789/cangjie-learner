@@ -9,6 +9,9 @@ import {
   AUX_SVG_BUNDLE_PATH,
   SIMILAR_FORMS_JSON_PATH,
   OWN_SIMILAR_FORMS_JSON_PATH,
+  AUX_FORM_SLOTS_JSON_PATH,
+  COMPONENT_LABELS_JSON_PATH,
+  QUEST_GLYPH_COLORS,
   STATS_TEXT,
   STORAGE_KEYS,
   CODE_TOGGLE_TEXT,
@@ -26,7 +29,6 @@ import {
   compareInput,
   computeIndicators,
   maskIndicatorsForHiddenCode,
-  parseCharacterList,
   setMode as setModeState,
 } from "../state/questState.js";
 import {
@@ -45,14 +47,22 @@ import {
 import {
   renderQuestCharacter,
   applyQuestIndicators,
+  applyQuestGlyphColors,
   setCodeHidden,
 } from "../view/questBarView.js";
+import { parseGlyph } from "../view/glyphGeometry.js";
 import {
   renderAuxPanel,
   applyAuxDetails,
   setAuxPanelVisible,
 } from "../view/auxiliaryView.js";
-import { setAuxSvgBundle } from "../view/auxSvgSource.js";
+import { setAuxSvgBundle, auxSvgText } from "../view/auxSvgSource.js";
+import { buildCharQuests, colorOfGlyphSlot } from "../state/charQuests.js";
+import {
+  buildFormPlaces,
+  findCharMistakeHint,
+  isCharMistakeHintShown,
+} from "../state/charMistakeHint.js";
 import {
   registerCharacters as registerQuestCharacters,
   adjustByOutcome,
@@ -114,12 +124,6 @@ function writeIsCodeHidden(isCodeHidden) {
   } catch (e) {}
 }
 
-// Build initial state from DOM source list
-function readDefaultCharacters() {
-  const el = document.querySelector(constants.SELECTORS.characterList);
-  return parseCharacterList(el ? el.textContent : "");
-}
-
 const app = {
   state: null,
   // Changes whenever a new quest is shown; groups its keystrokes
@@ -133,6 +137,14 @@ const app = {
     letterToRows: null,
     current: null, // selection detail
     similarFormGroups: [], // 相近字形辨析 groups (loaded JSON)
+    formPlaces: {}, // 輔助字形 file → its table row, for the 單字 mistake hint
+  },
+  // 單字: the 字例 quests, loaded with the aux data
+  char: {
+    questById: new Map(),
+    current: null, // the quest on screen
+    glyphById: new Map(), // parsed 字例 SVGs
+    pauseTimer: null, // set while the finished glyph is shown
   },
   // Track radical-mode round state for per-round weight adjustment
   radicalRound: null,
@@ -178,8 +190,7 @@ function describeCurrentQuest() {
   const mode = app.state.mode;
   const code = app.state.nowCharacter;
   if (mode === "char") {
-    const entry = app.state.lastPickedCharacter || "";
-    return { quest: entry.charAt(0), code: code };
+    return { quest: app.char.current?.id || "", code: code };
   }
   if (mode === "aux") {
     const current = app.aux.current || {};
@@ -206,11 +217,17 @@ function logTypedKey(previousInput, input, mismatchIndex) {
   if (!expected) return;
   const typed = input.charAt(position);
   const mode = app.state.mode;
+  const quest = describeCurrentQuest();
+  // 單字: the 輔助字形 this key stands for in the character, as aux mode logs
+  if (mode === "char") {
+    const auxForm = app.char.current?.forms[position];
+    if (auxForm) quest.auxForm = auxForm;
+  }
   recordKeystroke({
     mode: mode,
     attemptId: app.attemptId,
     category: mode === "char" ? null : app.state.activeCategoryKey,
-    ...describeCurrentQuest(),
+    ...quest,
     position: position,
     expected: expected,
     typed: typed,
@@ -220,9 +237,9 @@ function logTypedKey(previousInput, input, mismatchIndex) {
 
 export function init() {
   app.isCodeHidden = readIsCodeHidden();
-  const defaults = readDefaultCharacters();
+  // 單字 quests come with the aux data, loaded below
   app.state = stateApi.initializeState({
-    defaultCharacterArray: defaults,
+    defaultCharacterArray: [],
     radicalPools: constants.RADICAL_POOLS,
   });
   app.originalLabels = keyboardView.getOriginalLabels();
@@ -237,22 +254,13 @@ export function init() {
     setAuxPanelVisible(false);
   } catch (e) {}
 
-  // First pick & render
-  const pick = stateApi.pickRandomCharacter(app.state);
-  app.state = pick.state;
-  const characterString = pick.character; // e.g., "日a"
-  app.state.nowCharacter = characterString.slice(1);
-  app.attemptId = createAttemptId();
-
-  const radical = characterString.charAt(0);
-  const mapped = mapLabels(app.state.nowCharacter, app.originalLabels);
-  questBarView.renderQuestCharacter({
-    radical: radical,
-    mappedLabels: mapped,
-    isRadicalMode: app.state.mode !== "char",
-  });
-
   updateIndicators("");
+  // The quest bar stays blank until the first 單字 quest is loaded
+  ensureAuxDataLoaded()
+    .then(() => {
+      if (app.state.mode === "char" && !app.char.current) selectAndRenderNextChar();
+    })
+    .catch(() => {});
 }
 
 function mapLabels(code, labels) {
@@ -297,6 +305,10 @@ function updateIndicators(input) {
         ? performance.now()
         : 0;
     questBarView.applyQuestIndicators(data);
+    if (app.state.mode === "char") {
+      applyCharGlyphColors(rafState.lastInput);
+      applyCharMistakeHint(rafState.lastInput);
+    }
     if (app.state.mode === "aux") {
       const current = app.aux.current;
       if (current) {
@@ -306,7 +318,10 @@ function updateIndicators(input) {
           currentFuzhuIndex: current.fuzhuIndex,
           shuoMingHtml: current.shuoMingHtml || "",
           similarForms: data.radicalWrong
-            ? buildSimilarFormRows(current, rafState.lastInput)
+            ? buildSimilarFormRows(
+                (current.fuzhuFiles || [])[current.fuzhuIndex],
+                rafState.lastInput.charAt(0)
+              )
             : [],
         });
       }
@@ -354,6 +369,10 @@ function computeDisabledKeys(state) {
 export const controller = {
   check: function (input) {
     const mode = app.state.mode;
+    // 單字 quests are still loading
+    if (mode === "char" && !app.char.current) return false;
+    // A key during the pause on a finished glyph starts the next quest
+    if (mode === "char" && app.char.pauseTimer) endCharPause();
     const index = stateApi.compareInput(app.state, input);
     const completed = index >= app.state.nowCharacter.length;
     logTypedKey(app.lastInput, input, index);
@@ -401,18 +420,11 @@ export const controller = {
         selectAndRenderNextRadical();
         input = "";
       } else {
-        const pick = stateApi.pickRandomCharacter(app.state);
-        app.state = pick.state;
-        const characterString = pick.character;
-        app.state.nowCharacter = characterString.slice(1);
-        app.attemptId = createAttemptId();
-        const radical = characterString.charAt(0);
-        questBarView.renderQuestCharacter({
-          radical: radical,
-          mappedLabels: mapLabels(app.state.nowCharacter, app.originalLabels),
-          isRadicalMode: app.state.mode !== "char",
-        });
-        input = "";
+        // Show the fully coloured glyph a moment before the next quest
+        startCharPause();
+        app.lastInput = "";
+        updateIndicators(input);
+        return completed;
       }
     }
 
@@ -426,6 +438,7 @@ export const controller = {
       mode: isRadicalMode ? "radical" : "char",
       categoryKey: categoryKey,
     });
+    cancelCharPause();
     app.state = res.state;
     app.lastInput = "";
 
@@ -442,17 +455,7 @@ export const controller = {
       } catch (e) {}
       selectAndRenderNextRadical();
     } else {
-      // Re-pick and render (char mode)
-      const pick = stateApi.pickRandomCharacter(app.state);
-      app.state = pick.state;
-      const characterString = pick.character;
-      app.state.nowCharacter = characterString.slice(1);
-      app.attemptId = createAttemptId();
-      questBarView.renderQuestCharacter({
-        radical: characterString.charAt(0),
-        mappedLabels: mapLabels(app.state.nowCharacter, app.originalLabels),
-        isRadicalMode: app.state.mode !== "char",
-      });
+      selectAndRenderNextChar();
     }
 
     // Update keyboard disabled keys and clear hint when entering radical mode
@@ -462,6 +465,7 @@ export const controller = {
     } catch (e) {}
   },
   setAuxMode: async function (categoryKey) {
+    cancelCharPause();
     await ensureAuxDataLoaded();
     // In aux mode, set unified mode to 'aux'
     const res = stateApi.setMode(app.state, {
@@ -813,16 +817,125 @@ function ensureAuxDataLoaded() {
 }
 
 async function loadAuxData() {
-  const [json, , similarFormGroups] = await Promise.all([
+  const [json, , similarFormGroups, formSlots, componentLabels] = await Promise.all([
     fetch(AUX_JSON_PATH).then((res) => res.json()),
     loadAuxSvgBundle(),
     loadSimilarFormGroups(),
+    fetch(AUX_FORM_SLOTS_JSON_PATH).then((res) => res.json()),
+    fetch(COMPONENT_LABELS_JSON_PATH).then((res) => res.json()),
   ]);
   // Set together, so no caller sees data without its lookup tables
   app.aux.letterToRows = buildLetterToRows(json);
   app.aux.similarFormGroups = similarFormGroups;
+  app.aux.formPlaces = buildFormPlaces(app.aux.letterToRows);
+  setCharQuests(buildCharQuests(formSlots, componentLabels));
   app.aux.data = json || {};
   return app.aux.data;
+}
+
+// ===== 單字 quests =====
+
+function setCharQuests(quests) {
+  app.char.questById = new Map(quests.map((quest) => [quest.id, quest]));
+  const ids = quests.map((quest) => quest.id);
+  app.state.defaultCharacterArray = ids;
+  if (app.state.mode === "char") app.state.characterArray = ids.slice();
+}
+
+/** Pick a 單字 quest; its glyph is drawn once loaded */
+function selectAndRenderNextChar() {
+  const pick = stateApi.pickRandomCharacter(app.state);
+  app.state = pick.state;
+  const quest = app.char.questById.get(pick.character) || null;
+  if (!quest) return;
+  app.char.current = quest;
+  app.state.nowCharacter = quest.code;
+  app.attemptId = createAttemptId();
+  const glyph = app.char.glyphById.get(quest.id);
+  renderCharQuest(quest, glyph);
+  if (glyph) return;
+  loadQuestGlyph(quest.id)
+    .then((loaded) => {
+      // Still the same quest: redraw it with its glyph, keeping what was typed
+      if (app.char.current !== quest) return;
+      renderCharQuest(quest, loaded);
+      updateIndicators(app.lastInput);
+    })
+    .catch(() => {});
+}
+
+function startCharPause() {
+  cancelCharPause();
+  app.char.pauseTimer = setTimeout(endCharPause, TIMINGS.charCompletePauseMs);
+}
+
+function cancelCharPause() {
+  clearTimeout(app.char.pauseTimer);
+  app.char.pauseTimer = null;
+}
+
+function endCharPause() {
+  cancelCharPause();
+  selectAndRenderNextChar();
+  updateIndicators(app.lastInput);
+}
+
+function renderCharQuest(quest, glyph) {
+  questBarView.renderQuestCharacter({
+    radical: "",
+    mappedLabels: mapLabels(quest.code, app.originalLabels),
+    isRadicalMode: false,
+    glyph: glyph || null,
+    glyphLabel: quest.label,
+    keyColors: QUEST_GLYPH_COLORS.keys,
+  });
+}
+
+async function loadQuestGlyph(file) {
+  if (!app.char.glyphById.has(file)) {
+    app.char.glyphById.set(file, parseGlyph(await auxSvgText(file)));
+  }
+  return app.char.glyphById.get(file);
+}
+
+function applyCharGlyphColors(input) {
+  const mistakeIndex = stateApi.compareInput(app.state, input);
+  const progress = {
+    rightCount: Math.min(mistakeIndex, input.length),
+    wrongAt: mistakeIndex < input.length ? mistakeIndex : null,
+  };
+  applyQuestGlyphColors((slot) => colorOfGlyphSlot(slot, progress, QUEST_GLYPH_COLORS));
+}
+
+function findCurrentCharMistakeHint(input) {
+  return findCharMistakeHint({
+    input: input,
+    mistakeIndex: stateApi.compareInput(app.state, input),
+    forms: app.char.current?.forms,
+    formPlaces: app.aux.formPlaces,
+  });
+}
+
+function applyCharMistakeHint(input) {
+  const hint = findCurrentCharMistakeHint(input);
+  const similarForms = hint ? buildSimilarFormRows(hint.form, hint.typedKey) : [];
+  const isShown = isCharMistakeHintShown({
+    hint: hint,
+    similarFormCount: similarForms.length,
+    isCodeHidden: app.isCodeHidden,
+  });
+  if (!isShown) {
+    setAuxPanelVisible(false);
+    return;
+  }
+  applyAuxDetails({
+    show: true,
+    fuzhuFiles: hint.place.fuzhuFiles,
+    currentFuzhuIndex: hint.place.fuzhuIndex,
+    shuoMingHtml: hint.place.shuoMingHtml,
+    similarForms: similarForms,
+  });
+  setAuxPanelVisible(true);
 }
 
 // The SVG bundle is built at deploy time; without it (e.g. local dev) the
@@ -857,11 +970,9 @@ async function loadSimilarFormGroupFile(path) {
 
 /**
  * Rows for the 相近字形辨析 comparison when the wrong key belongs to a
- * look-alike of the current auxiliary form; empty when it does not.
+ * look-alike of the target auxiliary form; empty when it does not.
  */
-function buildSimilarFormRows(currentAux, input) {
-  const targetFile = (currentAux.fuzhuFiles || [])[currentAux.fuzhuIndex];
-  const typedKey = (input || "").charAt(0);
+function buildSimilarFormRows(targetFile, typedKey) {
   const comparison = findSimilarFormsComparison(
     app.aux.similarFormGroups,
     targetFile,

@@ -30,3 +30,17 @@ export function auxSvgUrl(file) {
   objectUrlByFile.set(file, url);
   return url;
 }
+
+/**
+ * The SVG markup itself, for drawing it inline (e.g. to colour its parts)
+ * @param {string} file
+ * @returns {Promise<string>}
+ */
+export async function auxSvgText(file) {
+  if (!svgTextByFile.has(file)) {
+    const response = await fetch(AUX_BASE_PATH + file);
+    if (!response.ok) throw new Error(`Cannot load ${file}`);
+    svgTextByFile.set(file, await response.text());
+  }
+  return svgTextByFile.get(file);
+}
