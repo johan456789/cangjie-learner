@@ -205,7 +205,6 @@ def main():
             [0.5, 1.0, 2.0, 4.0, OFF], [-2.0], [0.0, 0.5, 1.0, 2.0], [0.0, 0.5, 1.0, 2.0],
         )
     )
-    )
     print(f"grid: {len(grid)} weight settings", flush=True)
     results = []
     t0 = time.time()
