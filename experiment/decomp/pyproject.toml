@@ -1,0 +1,20 @@
+[project]
+name = "cangjie-decomp"
+version = "0.1.0"
+description = "Experiments: decompose characters into Cangjie 五代 parts"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy",
+    "pillow",
+    "svgpathtools",
+    "scipy",
+    "pycpd>=2.0.0",
+    "scikit-image>=0.26.0",
+    "matplotlib>=3.11.2",
+    "torch>=2.15.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+]

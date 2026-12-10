@@ -1,0 +1,5 @@
+# third-party downloads and scraped data: never commit
+cache/
+out/
+.venv/
+__pycache__/
