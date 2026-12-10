@@ -104,7 +104,7 @@ def run(chars: list[str]) -> list[dict]:
             },
         }
         (PIPE / f"{e.char}.json").write_text(json.dumps(row, ensure_ascii=False), encoding="utf-8")
-        (PIPE / f"{e.char}.svg").write_text(colored_svg(e.char, strokes, size=130, title=e.code), encoding="utf-8")
+        (PIPE / f"{e.char}.svg").write_text(colored_svg(e.char, strokes, size=130, title="".join(cjdata.NAME_OF_LETTER.get(c, c) for c in e.code)), encoding="utf-8")
         rows.append(row)
     return rows
 
