@@ -132,6 +132,70 @@ def parse_acjk(acjk: str | None, n_strokes: int):
     return IDS_OPS.index(root[1]) + 1, per_stroke
 
 
+def split_components(acjk: str | None, n_strokes: int) -> list[tuple[str, tuple[int, ...]]]:
+    """Components written in two pieces around others, as (char, stroke indices).
+
+    AnimCJK marks the pieces with ':' (國 = ⿴ 囗.:2 或8 囗.:1 -> ('囗', (0, 1, 10));
+    成 = ⿵ 戊⿰戈.:1丿1 𠃌1 戈.:3 -> ('戈', (0, 4, 5, 6))). A piece holds a stroke count, a
+    subtree or a single sub-component (也 = 乜:𠃌1 丨1 乜:乚.1). The closing piece follows an
+    operator's children. [] when the stroke counts don't add up."""
+    if not acjk or len(acjk) < 2:
+        return []
+    text = acjk[1:]
+    pos = 0
+    stroke = 0
+    pieces: dict[str, list[list[int]]] = {}
+    open_chars: set[str] = set()
+
+    def markers_at(i):
+        j = i
+        while j < len(text) and text[j] in ".:":
+            j += 1
+        return text[i:j]
+
+    def node():
+        nonlocal pos, stroke
+        ch = text[pos]
+        pos += 1
+        if ch in IDS_OPS:
+            for _ in range(3 if ch in TERNARY else 2):
+                node()
+            while pos < len(text) and text[pos] in open_chars and ":" in markers_at(pos + 1):
+                node()  # the rest of a component split around this operator's children
+            return
+        marks = markers_at(pos)
+        pos += len(marks)
+        first = stroke
+        if pos < len(text) and text[pos].isdigit():
+            j = pos
+            while pos < len(text) and text[pos].isdigit():
+                pos += 1
+            stroke += int(text[j:pos])
+        elif pos < len(text) and (text[pos] in IDS_OPS or ":" in marks):
+            node()
+        else:
+            stroke += 1
+        if ":" in marks:
+            pieces.setdefault(ch, []).append(list(range(first, stroke)))
+            if ch in open_chars:
+                open_chars.discard(ch)
+            else:
+                open_chars.add(ch)
+
+    try:
+        node()
+    except IndexError:
+        return []
+    if stroke != n_strokes:
+        return []
+    out = []
+    for ch, ps in pieces.items():
+        for a, b in zip(ps[::2], ps[1::2]):
+            if a and b and b[0] > a[-1] + 1:
+                out.append((ch, tuple(a + b)))
+    return out
+
+
 def separation_features(glyph: cjdata.Glyph, size: int = 128) -> tuple[np.ndarray, np.ndarray]:
     """Per stroke i: gap between strokes[:i+1] and strokes[i+1:], and gap to stroke i-1.
 

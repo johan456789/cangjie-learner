@@ -71,7 +71,7 @@ def _table(ch, cands, refs):
     """Feature matrix and per-candidate metrics for one character, computed once."""
     if ch not in _TABLES:
         cs = cands[ch]
-        feats = np.array([c.features() for c in cs]) if cs else np.zeros((0, 7))
+        feats = np.array([c.features() for c in cs]) if cs else np.zeros((0, 8))
         mets = np.array([metrics(c.segs, refs[ch]) for c in cs]) if cs else np.zeros((0, 4))
         _TABLES[ch] = (feats, mets)
     return _TABLES[ch]
@@ -89,9 +89,17 @@ def score(chars, cands, refs, w):
     return tot[0] / n, tot[1] / n, tot[2] / tot[3]
 
 
-def categories(ref) -> list[str]:
-    inv, reo, spl, _, _ = structure_of(tuple(ref), 1 + max(k for st in ref for k, _, _ in st))
+def categories(ref, char=None) -> list[str]:
+    from general_decode import Candidate, components_of, mark_component_reopens
+
+    K = 1 + max(k for st in ref for k, _, _ in st)
+    inv, reo, spl, _, _ = structure_of(tuple(ref), K)
     tags = [t for t, on in (("inverted keys", inv), ("key with two runs", reo), ("split stroke", spl)) if on]
+    if reo and char:
+        c = Candidate(tuple(ref), reopens=reo)
+        mark_component_reopens([c], components_of(char), K)
+        if c.component_reopens:
+            tags.append("two runs = component")
     return tags or ["plain"]
 
 
@@ -101,7 +109,7 @@ def by_category(chars, cands, refs, w):
         feats, mets = _table(ch, cands, refs)
         hit = bool(len(feats)) and mets[int((feats @ w).argmin())][1] == 1
         oracle = bool(len(mets)) and mets[:, 1].max() == 1
-        for t in categories(refs[ch]):
+        for t in categories(refs[ch], ch):
             r = rows.setdefault(t, [0, 0, 0])
             r[0] += hit
             r[1] += oracle
@@ -114,11 +122,32 @@ def fmt(m):
     return f"majority {m[0]:.1%}  segment {m[1]:.1%}  point {m[2]:.1%}"
 
 
+def tune(chars, cands, refs, grid):
+    return max(grid, key=lambda p: (lambda m: (m[1], m[2]))(score(chars, cands, refs, weights_vector(*p))))
+
+
+def cross_validate(vchars, tchars, cands, refs, grid, seed=0):
+    """Own labels are gold but few: tune on val + one half of test, score the other half."""
+    import random
+
+    order = sorted(tchars)
+    random.Random(seed).shuffle(order)
+    folds = [order[::2], order[1::2]]
+    tot = np.zeros(3)
+    for i in range(2):
+        p = tune(vchars + folds[1 - i], cands, refs, grid)
+        m = np.array(score(folds[i], cands, refs, weights_vector(*p)))
+        print(f"  CV fold {i}: weights {p}  held-out {fmt(m)}", flush=True)
+        tot += m * len(folds[i])
+    print(f"  CV test (held-out halves) {fmt(tot / len(tchars))}")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default=str(OUT / "model.pt"), help="comma-separated paths average an ensemble")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--rebuild", action="store_true")
+    ap.add_argument("--cv", action="store_true", help="also report 2-fold CV: tune on val + half of test, score the other half")
     args = ap.parse_args()
 
     val, test, own = split(args.seed)
@@ -158,7 +187,12 @@ def main():
     print(f"segment decoder (baseline)  val {fmt(score(vchars, cands, refs, base))}")
     print(f"                            test {fmt(score(tchars, cands, refs, base))}")
 
-    grid = list(itertools.product([3.2, 6.4], [3.2, 6.4, 12.8], [0.5, 1.0, 2.0, 4.0], [0.5, 1.0, 2.0, 4.0, OFF], [0.5, 1.0, 2.0, 4.0, 8.0, OFF], [0.5, 1.0, 2.0, 4.0, OFF]))
+    grid = list(
+        itertools.product(
+            [3.2, 6.4], [3.2, 6.4, 12.8], [0.5, 1.0, 2.0, 4.0], [0.5, 1.0, 2.0, 4.0, OFF], [0.5, 1.0, 2.0, 4.0, 8.0, OFF],
+            [0.5, 1.0, 2.0, 4.0, OFF], [-2.0, 0.0, 1.0, 2.0, 4.0, OFF],
+        )
+    )
     print(f"grid: {len(grid)} weight settings", flush=True)
     results = []
     t0 = time.time()
@@ -168,17 +202,20 @@ def main():
             print(f"  grid {n}/{len(grid)}  elapsed {(time.time() - t0) / 60:.1f} min", flush=True)
     results.sort(key=lambda x: (x[0][1], x[0][2]), reverse=True)
     (v, p) = results[0]
-    print(f"best (w_len, w_shape, omit, order, reopen, split) = {p}")
+    print(f"best (w_len, w_shape, omit, order, reopen, split, component_reopen) = {p}")
     print(f"  val  {fmt(v)}")
     print(f"  test {fmt(score(tchars, cands, refs, weights_vector(*p)))}")
     for name, chars in (("val", vchars), ("test", tchars)):
         print(f"  {name} by reference category (base, then best):")
         by_category(chars, cands, refs, base)
         by_category(chars, cands, refs, weights_vector(*p))
+    if args.cv:
+        cross_validate(vchars, tchars, cands, refs, grid)
     for label, q in (
-        ("no order", (*p[:3], OFF, p[4], p[5])),
-        ("no reopen", (*p[:4], OFF, p[5])),
-        ("no split", (*p[:5], OFF)),
+        ("no order", (*p[:3], OFF, *p[4:])),
+        ("no reopen", (*p[:4], OFF, p[5], p[6])),
+        ("no split", (*p[:5], OFF, p[6])),
+        ("no component", (*p[:6], p[4])),
     ):
         print(f"  ablation {label:10s} test {fmt(score(tchars, cands, refs, weights_vector(*q)))}")
 

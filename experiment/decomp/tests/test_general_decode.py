@@ -59,6 +59,7 @@ def test_split_variants_split_at_key_boundaries():
     point_lp[1, 3:, 2] = 0.0
     variants = split_variants([0, 1, 1], point_lp)
     assert (W(0), ((0, 0.0, 3 / 8), (1, 3 / 8, 1.0)), W(1)) in variants
+    assert (W(0), ((0, 0.0, 0.5), (1, 0.5, 1.0)), W(1)) in variants
 
 
 def test_generate_finds_a_split_stroke_and_rerank_prefers_it_when_allowed():

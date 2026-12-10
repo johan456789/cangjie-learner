@@ -56,3 +56,13 @@ def test_parse_hkcards_divided_body():
     ]
     assert e.part_code == e.code
     assert structure_of_entry(e) == STRUCTURE_INDEX[(("字首", 2), ("次字首", 1), ("次字身", 2))]
+
+
+def test_split_components_from_acjk():
+    from dataset import split_components
+
+    assert split_components("國⿴囗.:2或8囗.:1", 11) == [("囗", (0, 1, 10))]
+    assert split_components("成⿵戊⿰戈.:1丿1𠃌1戈.:3", 6) == [("戈", (0, 3, 4, 5))]
+    assert split_components("也⿻乜:𠃌1丨1乜:乚.1", 3) == [("乜", (0, 2))]
+    assert split_components("世⿻廿:一.1廿:3𠃊1", 5) == []  # 廿's pieces are adjacent: one run
+    assert split_components("國⿴囗.:2或8囗.:1", 12) == []  # counts must add up

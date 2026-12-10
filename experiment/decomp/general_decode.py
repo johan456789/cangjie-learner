@@ -42,6 +42,7 @@ class Candidate:
     model: float = 0.0
     inversions: int = 0
     reopens: int = 0
+    component_reopens: int = 0  # second runs where the key owns exactly a ':' component (國's 囗)
     splits: int = 0
     omits: int = 0
     len_cost: float = 0.0  # -Σ log P(L | letter)
@@ -49,11 +50,15 @@ class Candidate:
     extra: dict = field(default_factory=dict)
 
     def features(self) -> np.ndarray:
-        return np.array([self.model, self.len_cost, self.shape, self.omits, self.inversions, self.reopens, self.splits])
+        return np.array(
+            [self.model, self.len_cost, self.shape, self.omits, self.inversions, self.reopens, self.splits, self.component_reopens]
+        )
 
 
-def weights_vector(w_len, w_shape, omit_pen, order_pen, reopen_pen, split_pen) -> np.ndarray:
-    return np.array([1.0, w_len, w_shape, omit_pen, order_pen, reopen_pen, split_pen])
+def weights_vector(w_len, w_shape, omit_pen, order_pen, reopen_pen, split_pen, component_reopen_pen=None) -> np.ndarray:
+    """component_reopen_pen defaults to reopen_pen (no special treatment of ':' components)."""
+    crp = reopen_pen if component_reopen_pen is None else component_reopen_pen
+    return np.array([1.0, w_len, w_shape, omit_pen, order_pen, reopen_pen, split_pen, crp])
 
 
 def stroke_options(point_lp: np.ndarray, K: int, top_splits: int = 6):
@@ -174,13 +179,16 @@ def parts_of(segs: tuple, k: int) -> tuple:
 
 
 def add_priors(cands: list[Candidate], code: str, priors: Priors) -> None:
+    """Length prior on stroke counts, a split stroke counting for its majority key only
+    (that is how Priors counted the silver labels)."""
     tables = [priors.len_logp(letter) for letter in code]
     for c in cands:
-        total = 0.0
-        for k in range(len(code)):
-            n = min(MAX_LEN, len({i for i, _, _ in parts_of(c.segs, k)}))
-            total -= tables[k][n]
-        c.len_cost = total
+        counts = [0] * len(code)
+        for stroke in c.segs:
+            k = max(stroke, key=lambda seg: seg[2] - seg[1])[0]
+            if k >= 0:
+                counts[k] += 1
+        c.len_cost = -sum(tables[k][min(MAX_LEN, n)] for k, n in enumerate(counts))
 
 
 # ----------------------------------------------------------------------------- shape
@@ -305,8 +313,94 @@ def key_sequences(K: int) -> list[tuple[int, ...]]:
     return seqs
 
 
+def components_of(char: str) -> list[tuple[int, ...]]:
+    from dataset import split_components
+
+    g = cjdata.glyph(char)
+    return [idx for _, idx in split_components(g.acjk, len(g.medians))] if g else []
+
+
+def mark_component_reopens(cands: list[Candidate], comps: list[tuple[int, ...]], K: int) -> None:
+    """Move second runs that are exactly a ':' component from reopens to component_reopens."""
+    comp_sets = {frozenset(c) for c in comps}
+    for c in cands:
+        if not c.reopens or not comp_sets:
+            continue
+        n = 0
+        for k in range(K):
+            owned = [i for i, stroke in enumerate(c.segs) if any(kk == k for kk, _, _ in stroke)]
+            whole = all(len(c.segs[i]) == 1 for i in owned)
+            runs = sum(1 for a, b in zip([-2] + owned, owned) if b != a + 1)
+            if whole and runs == 2 and frozenset(owned) in comp_sets:
+                n += 1
+        c.component_reopens = min(n, c.reopens)
+        c.reopens -= c.component_reopens
+
+
+def forced_component_seeds(lp, code, priors, shape, comps, keyed=()) -> list[tuple]:
+    """A key owns exactly a given two-run stroke set: every key for each ':' component in
+    `comps`, and the given key for each (key, strokes) in `keyed`."""
+    from decode import OMIT_PEN, W_LEN, W_SHAPE
+
+    K = len(code)
+    seeds = []
+    seqs = key_sequences(K)
+    jobs = [(comp, k) for comp in comps for k in range(K)] + [(idx, k) for k, idx in keyed]
+    for comp, k in jobs:
+        inside = np.zeros(lp.shape[0], bool)
+        inside[list(comp)] = True
+        forced = lp.copy()
+        forced[inside, :] = -1e4
+        forced[inside, k + 1] = 0.0
+        forced[~inside, k + 1] = -1e4
+        for seq in seqs:
+            if seq.count(k) != 2:
+                continue
+            _, slots = sequence_decode(forced, code, priors, seq, shape, W_LEN, OMIT_PEN, W_SHAPE)
+            if slots is not None and all(slots[i] == k for i in comp):
+                seeds.append(tuple(((x, 0.0, 1.0),) for x in slots))
+    return seeds
+
+
+TWO_RUN_MAX_STROKES = 4  # silver: 93% of two-run keys own 2-4 strokes, (2,1) (1,1) (1,2) (3,1) (1,3)
+TWO_RUN_TOP = int(__import__("os").environ.get("CJ_TWO_RUN_TOP", 3))  # 0 turns the two-run seeds off
+
+
+def two_run_sets(S: int) -> list[tuple[int, ...]]:
+    """Stroke sets made of two runs with a gap, at most TWO_RUN_MAX_STROKES strokes."""
+    out = []
+    for a1 in range(S):
+        for l1 in range(1, TWO_RUN_MAX_STROKES):
+            for a2 in range(a1 + l1 + 1, S):
+                for l2 in range(1, TWO_RUN_MAX_STROKES - l1 + 1):
+                    if a2 + l2 <= S:
+                        out.append(tuple(range(a1, a1 + l1)) + tuple(range(a2, a2 + l2)))
+    return out
+
+
+def two_run_components(lp, code, cost) -> list[tuple[int, tuple[int, ...]]]:
+    """Per key, the two-run stroke sets that look most like one of its 輔助字形 (shape) and that
+    the model does not rule out: [(key, strokes)]."""
+    from decode import W_SHAPE
+
+    S = lp.shape[0]
+    sets = two_run_sets(S) if TWO_RUN_TOP else []
+    out = []
+    for k, letter in enumerate(code):
+        scored = []
+        for idx in sets:
+            model = -float(lp[list(idx), k + 1].sum())
+            whole = tuple((i, 0.0, 1.0) for i in idx)
+            scored.append((W_SHAPE * cost(whole, letter) + model, idx))
+        scored.sort(key=lambda x: x[0])
+        out.extend((k, idx) for _, idx in scored[:TWO_RUN_TOP])
+    return out
+
+
 def split_variants(slots: list[int], point_lp: np.ndarray) -> list[tuple]:
-    """Whole-stroke labelling -> copies with one stroke at a key boundary split a|b."""
+    """Whole-stroke labelling -> copies with one stroke at a key boundary split a|b, at every
+    allowed boundary: the tagger puts it at 1/4 or 3/4 where the truth is mostly 0.4-0.5,
+    so the shape cost picks the boundary."""
     S = len(slots)
     whole = tuple(((s, 0.0, 1.0),) for s in slots)
     keyed = [i for i in range(S) if slots[i] >= 0]
@@ -316,10 +410,9 @@ def split_variants(slots: list[int], point_lp: np.ndarray) -> list[tuple]:
         if a == b:
             continue
         for s in (x, y):
-            lp = point_lp[s]
-            bnd = max(SPLIT_BOUNDARIES, key=lambda t: lp[:t, a + 1].sum() + lp[t:, b + 1].sum())
-            t = bnd / POINTS
-            out.append(whole[:s] + (((a, 0.0, t), (b, t, 1.0)),) + whole[s + 1 :])
+            for bnd in SPLIT_BOUNDARIES:
+                t = bnd / POINTS
+                out.append(whole[:s] + (((a, 0.0, t), (b, t, 1.0)),) + whole[s + 1 :])
     return out
 
 
@@ -347,9 +440,14 @@ def candidates_for(char: str, code: str, point_probs: np.ndarray, priors: Priors
     seeds = [tuple(((s, 0.0, 1.0),) for s in slots) for _, slots in dp_results + shape_only[:20]]
     for _, slots in dp_results[:10]:
         seeds.extend(split_variants(slots, point_lp))
+    comps = components_of(char)
+    cost = shape_cost_fn(char)
+    keyed = two_run_components(lp, code, cost)
+    seeds.extend(forced_component_seeds(lp, code, priors, shape, comps, keyed))
     cands = generate(point_probs, K, seeds)
+    mark_component_reopens(cands, comps, K)
     add_priors(cands, code, priors)
-    add_shapes(cands, char, code)
+    add_shapes(cands, char, code, cost)
     return cands
 
 
@@ -360,10 +458,12 @@ def best(cands: list[Candidate], w: np.ndarray) -> Candidate | None:
     return cands[int(costs.argmin())]
 
 
-# Tuned by eval_general.py on silver val (162 chars) with the 5-model ensemble
-# (pipeline.ENSEMBLE); on the 268 own-label test chars, segment exact:
-#   segment decoder (one in-order run per key)     45%
-#   these weights                                  57.8%  (inverted keys 50%, two runs 23%, split 6%)
-# Val never rewards split strokes (12 val chars have one), so splits stay off.
+# Tuned by eval_general.py on silver val + the 268 own-label chars (5-model ensemble).
+# Reported numbers are 2-fold CV (tune on val + half of test, score the other half),
+# segment exact on the 268 own-label chars:
+#   segment decoder (one in-order run per key)                 43-46%
+#   + key orders, second runs, splits                          57.1%
+#   + ':' components and shape-ranked two-run sets             57.8%
+# Splits stay off: on these labels the shape and model costs never favour them yet.
 OFF = 1e6  # a penalty that switches a feature off (inf would give 0·inf = nan)
-WEIGHTS = weights_vector(3.2, 6.4, 2.0, 4.0, 4.0, OFF)
+WEIGHTS = weights_vector(3.2, 3.2, 4.0, 1.0, 8.0, OFF, -2.0)
