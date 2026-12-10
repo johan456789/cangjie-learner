@@ -1,7 +1,7 @@
 """End-to-end: [char] -> AnimCJK SVG -> structure (A/B/C) -> per-key strokes (D)
 -> matched 輔助字形 -> coloured SVG + 倉頡碼.
 
-Uses the trained tagger (out/model.pt) for every character with an AnimCJK
+Uses the trained taggers (ENSEMBLE in out/) for every character with an AnimCJK
 glyph and a 五代 code; where an hkcards-derived silver label exists it is
 stored alongside as `reference` so the gallery can show disagreements.
 
@@ -23,14 +23,13 @@ from concurrent.futures import ProcessPoolExecutor
 for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
     os.environ.setdefault(_var, "1")
 
-import torch
 
 import cjdata
-from decode import Priors, decode_char, shape_costs
+from decode import Priors, shape_costs
+from general_decode import WEIGHTS, best, candidates_for
 import train
 from dataset import STRUCTURES, Example, point_features, roles_for_structure, structure_of_entry
 from form_matcher import match_slot_instances
-from model import DecompositionModel
 from render_colored import PALETTE, colored_svg
 
 OUT = cjdata.HERE / "out"
@@ -45,15 +44,17 @@ def choose_code(char: str) -> str | None:
     return codes[0] if codes else None
 
 
-def load_model() -> DecompositionModel:
-    model = DecompositionModel().to(train.DEVICE)
-    model.load_state_dict(torch.load(OUT / "model.pt", map_location=train.DEVICE))
-    model.eval()
-    return model
+# Ensemble: all members share train.py's seed-0 split; see README 結果 v5.
+ENSEMBLE = ["model.pt", "model_v3_clean_s0.pt", "model_ens1.pt", "model_ens2.pt", "model_ens3.pt"]
+
+
+def load_models() -> list:
+    paths = [OUT / f for f in ENSEMBLE if (OUT / f).exists()]
+    return train.load_models(paths)
 
 
 def run(chars: list[str]) -> list[dict]:
-    model = load_model()
+    models = load_models()
     silver = {}
     path = OUT / "transfer.jsonl"
     if path.exists():
@@ -67,7 +68,7 @@ def run(chars: list[str]) -> list[dict]:
         if glyph and code and len(code) <= 5 and code.isalpha():
             examples.append(Example(char, code, point_features(glyph), None, None))
     PIPE.mkdir(parents=True, exist_ok=True)
-    raw = train.predict(model, examples)
+    raw = train.predict_many(models, examples)
     shape_cache_path = OUT / "shape_costs.pkl"
     shape_cache = pickle.load(open(shape_cache_path, "rb")) if shape_cache_path.exists() else {}
     jobs = [(e.char, e.code, probs, shape_cache.get((e.char, e.code))) for e, probs, _ in raw]
@@ -112,14 +113,20 @@ _PRIORS = None
 
 
 def _decode_and_forms(job):
-    """Worker: shape costs (cached) -> segment decoder -> top-3 輔助字形 per key."""
+    """Worker: shape costs (cached) -> general decoder -> top-3 輔助字形 per key."""
     global _PRIORS
     char, code, probs, shape = job
     if _PRIORS is None:
         _PRIORS = Priors.from_file(OUT / "transfer.jsonl")
     if shape is None:
         shape = shape_costs(char, code, len(probs) // 8)
-    strokes = decode_char(code, probs, _PRIORS, shape)
+    chosen = best(candidates_for(char, code, probs, _PRIORS, shape), WEIGHTS)
+    if chosen is None:  # no labelling gives every key a stroke
+        from train import decode_strokes
+
+        strokes = decode_strokes(probs, len(code))
+    else:
+        strokes = [list(st) for st in chosen.segs]
     return strokes, _forms_for((char, code, strokes)), shape
 
 
@@ -138,11 +145,12 @@ def gallery(rows: list[dict]) -> str:
     cards = []
     for r in rows:
         ref = r["reference"]
-        pred_slots = [max(s, key=lambda x: x[2] - x[1])[0] for s in r["strokes"]]
+        # per stroke, the sequence of keys along it: 丈's 撇 must be 十|大, not just mostly 大
+        pred_keys = [[seg[0] for seg in s] for s in r["strokes"]]
         agree = ""
         if ref["strokes"]:
-            ref_slots = [s["slot"] for s in ref["strokes"]]
-            agree = "same" if ref_slots == pred_slots else "diff"
+            ref_keys = [[seg[0] for seg in s["segments"]] for s in ref["strokes"]]
+            agree = "same" if ref_keys == pred_keys else "diff"
         struct_ok = ref["structure"] is None or ref["structure"] == r["structure"]
         silver_svg = (
             colored_svg(r["char"], [[tuple(x) for x in s["segments"]] for s in ref["strokes"]], size=80, id_prefix="ref")
