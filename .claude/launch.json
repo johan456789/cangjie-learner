@@ -4,7 +4,7 @@
     {
       "name": "decomp-gallery",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-m", "http.server", "5531", "--directory", "experiment"],
+      "runtimeArgs": ["-m", "http.server", "5531", "--bind", "0.0.0.0", "--directory", "experiment"],
       "port": 5531
     }
   ]
