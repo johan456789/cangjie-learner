@@ -43,6 +43,8 @@ class Candidate:
     inversions: int = 0
     reopens: int = 0
     component_reopens: int = 0  # second runs where the key owns exactly a ':' component (國's 囗)
+    cuts: int = 0  # neighbouring strokes of one AnimCJK component given different keys
+    spans: int = 0  # neighbouring strokes of different top-level components given one key
     splits: int = 0
     omits: int = 0
     len_cost: float = 0.0  # -Σ log P(L | letter)
@@ -51,14 +53,43 @@ class Candidate:
 
     def features(self) -> np.ndarray:
         return np.array(
-            [self.model, self.len_cost, self.shape, self.omits, self.inversions, self.reopens, self.splits, self.component_reopens]
+            [
+                self.model, self.len_cost, self.shape, self.omits, self.inversions, self.reopens, self.splits,
+                self.component_reopens, self.cuts, self.spans,
+            ]
         )
 
 
-def weights_vector(w_len, w_shape, omit_pen, order_pen, reopen_pen, split_pen, component_reopen_pen=None) -> np.ndarray:
+def weights_vector(
+    w_len, w_shape, omit_pen, order_pen, reopen_pen, split_pen, component_reopen_pen=None, cut_pen=0.0, span_pen=0.0
+) -> np.ndarray:
     """component_reopen_pen defaults to reopen_pen (no special treatment of ':' components)."""
     crp = reopen_pen if component_reopen_pen is None else component_reopen_pen
-    return np.array([1.0, w_len, w_shape, omit_pen, order_pen, reopen_pen, split_pen, crp])
+    return np.array([1.0, w_len, w_shape, omit_pen, order_pen, reopen_pen, split_pen, crp, cut_pen, span_pen])
+
+
+def mark_component_boundaries(cands: list[Candidate], char: str) -> None:
+    """cuts / spans against the AnimCJK component tree (top level + one sub level)."""
+    from dataset import parse_acjk
+
+    g = cjdata.glyph(char)
+    parsed = parse_acjk(g.acjk, len(g.medians)) if g else None
+    if not parsed or parsed[0] == 0:
+        return
+    comps = parsed[1]
+    for c in cands:
+        major = [max(st, key=lambda seg: seg[2] - seg[1])[0] for st in c.segs]
+        cuts = spans = 0
+        for i in range(len(major) - 1):
+            a, b = major[i], major[i + 1]
+            if a < 0 or b < 0:
+                continue
+            same_top = comps[i][0] == comps[i + 1][0]
+            if a != b and same_top and comps[i][1] == comps[i + 1][1]:
+                cuts += 1
+            if a == b and not same_top:
+                spans += 1
+        c.cuts, c.spans = cuts, spans
 
 
 def stroke_options(point_lp: np.ndarray, K: int, top_splits: int = 6):
@@ -446,6 +477,7 @@ def candidates_for(char: str, code: str, point_probs: np.ndarray, priors: Priors
     seeds.extend(forced_component_seeds(lp, code, priors, shape, comps, keyed))
     cands = generate(point_probs, K, seeds)
     mark_component_reopens(cands, comps, K)
+    mark_component_boundaries(cands, char)
     add_priors(cands, code, priors)
     add_shapes(cands, char, code, cost)
     return cands

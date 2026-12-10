@@ -9,12 +9,10 @@ import itertools
 import json
 import random
 
-import torch
 
 import cjdata
 import train
 from decode import Priors, segment_decode, stroke_logp
-from model import DecompositionModel
 
 OUT = cjdata.HERE / "out"
 
@@ -93,8 +91,7 @@ def main():
     silver = silver_slots()
     val_clean = val  # all of val: the clean subset (61 chars) overfits the weight search
     priors = Priors.from_file(OUT / "transfer.jsonl", exclude={e.char for e in val} | set(own))
-    model = DecompositionModel().to(train.DEVICE)
-    model.load_state_dict(torch.load(args.model, map_location=train.DEVICE))
+    model = train.load_models([args.model])[0]
     pv = [(e, p) for e, p, _ in train.predict(model, val_clean)]
     pt = [(e, p) for e, p, _ in train.predict(model, test)]
     rv = [silver[e.char] for e, _ in pv]

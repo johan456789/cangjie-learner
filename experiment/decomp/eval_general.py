@@ -71,7 +71,7 @@ def _table(ch, cands, refs):
     """Feature matrix and per-candidate metrics for one character, computed once."""
     if ch not in _TABLES:
         cs = cands[ch]
-        feats = np.array([c.features() for c in cs]) if cs else np.zeros((0, 8))
+        feats = np.array([c.features() for c in cs]) if cs else np.zeros((0, 10))
         mets = np.array([metrics(c.segs, refs[ch]) for c in cs]) if cs else np.zeros((0, 4))
         _TABLES[ch] = (feats, mets)
     return _TABLES[ch]
@@ -134,12 +134,23 @@ def cross_validate(vchars, tchars, cands, refs, grid, seed=0):
     random.Random(seed).shuffle(order)
     folds = [order[::2], order[1::2]]
     tot = np.zeros(3)
+    cat = {}
     for i in range(2):
         p = tune(vchars + folds[1 - i], cands, refs, grid)
-        m = np.array(score(folds[i], cands, refs, weights_vector(*p)))
+        w = weights_vector(*p)
+        m = np.array(score(folds[i], cands, refs, w))
         print(f"  CV fold {i}: weights {p}  held-out {fmt(m)}", flush=True)
         tot += m * len(folds[i])
+        for ch in folds[i]:
+            feats, mets = _table(ch, cands, refs)
+            hit = bool(len(feats)) and mets[int((feats @ w).argmin())][1] == 1
+            for t in categories(refs[ch], ch):
+                r = cat.setdefault(t, [0, 0])
+                r[0] += hit
+                r[1] += 1
     print(f"  CV test (held-out halves) {fmt(tot / len(tchars))}")
+    for t, (hit, n) in sorted(cat.items()):
+        print(f"    CV {t:22s} n={n:3d}  segment exact {hit / n:6.1%}")
 
 
 def main():
@@ -187,11 +198,13 @@ def main():
     print(f"segment decoder (baseline)  val {fmt(score(vchars, cands, refs, base))}")
     print(f"                            test {fmt(score(tchars, cands, refs, base))}")
 
+    # w_len, w_shape and component_reopen settled at 3.2 / 3.2 / -2 in every earlier search
     grid = list(
         itertools.product(
-            [3.2, 6.4], [3.2, 6.4, 12.8], [0.5, 1.0, 2.0, 4.0], [0.5, 1.0, 2.0, 4.0, OFF], [0.5, 1.0, 2.0, 4.0, 8.0, OFF],
-            [0.5, 1.0, 2.0, 4.0, OFF], [-2.0, 0.0, 1.0, 2.0, 4.0, OFF],
+            [3.2], [3.2], [0.5, 1.0, 2.0, 4.0], [0.5, 1.0, 2.0, 4.0, OFF], [0.5, 1.0, 2.0, 4.0, 8.0, OFF],
+            [0.5, 1.0, 2.0, 4.0, OFF], [-2.0], [0.0, 0.5, 1.0, 2.0], [0.0, 0.5, 1.0, 2.0],
         )
+    )
     )
     print(f"grid: {len(grid)} weight settings", flush=True)
     results = []
@@ -202,7 +215,7 @@ def main():
             print(f"  grid {n}/{len(grid)}  elapsed {(time.time() - t0) / 60:.1f} min", flush=True)
     results.sort(key=lambda x: (x[0][1], x[0][2]), reverse=True)
     (v, p) = results[0]
-    print(f"best (w_len, w_shape, omit, order, reopen, split, component_reopen) = {p}")
+    print(f"best (w_len, w_shape, omit, order, reopen, split, component_reopen, cut, span) = {p}")
     print(f"  val  {fmt(v)}")
     print(f"  test {fmt(score(tchars, cands, refs, weights_vector(*p)))}")
     for name, chars in (("val", vchars), ("test", tchars)):
@@ -213,9 +226,10 @@ def main():
         cross_validate(vchars, tchars, cands, refs, grid)
     for label, q in (
         ("no order", (*p[:3], OFF, *p[4:])),
-        ("no reopen", (*p[:4], OFF, p[5], p[6])),
-        ("no split", (*p[:5], OFF, p[6])),
-        ("no component", (*p[:6], p[4])),
+        ("no reopen", (*p[:4], OFF, *p[5:])),
+        ("no split", (*p[:5], OFF, *p[6:])),
+        ("no component", (*p[:6], p[4], *p[7:])),
+        ("no cut/span", (*p[:7], 0.0, 0.0)),
     ):
         print(f"  ablation {label:10s} test {fmt(score(tchars, cands, refs, weights_vector(*q)))}")
 

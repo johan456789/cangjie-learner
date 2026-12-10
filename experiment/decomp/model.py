@@ -13,8 +13,23 @@ MAX_KEYS = 5
 
 
 class DecompositionModel(nn.Module):
-    def __init__(self, d: int = 128, layers: int = 4, heads: int = 4, dropout: float = 0.1):
+    def __init__(
+        self,
+        d: int = 128,
+        layers: int = 4,
+        heads: int = 4,
+        dropout: float = 0.1,
+        stroke_index: bool = True,
+        split_component: bool = False,
+    ):
+        """stroke_index=False hides the absolute stroke number (a shortcut to "keys follow
+        stroke order"); split_component=True adds which ':' component a stroke belongs to
+        (feature column 14: 0 none, 1.. per component, 國's 囗 strokes 0, 1, 10 share one)."""
         super().__init__()
+        self.config = {"d": d, "layers": layers, "heads": heads, "dropout": dropout, "stroke_index": stroke_index, "split_component": split_component}
+        self.use_stroke_index = stroke_index
+        self.use_split_component = split_component
+        self.split_comp_emb = nn.Embedding(4, d) if split_component else None
         self.point_in = nn.Sequential(nn.Linear(9, d), nn.GELU(), nn.Linear(d, d))
         self.top_emb = nn.Embedding(5, d)
         self.sub_emb = nn.Embedding(5, d)
@@ -43,7 +58,10 @@ class DecompositionModel(nn.Module):
         p = self.point_in(cont)
         p = p + self.top_emb(feats[..., 7].long().clamp(0, 4)) + self.sub_emb(feats[..., 8].long().clamp(0, 4))
         p = p + self.op_emb(feats[..., 11].long())
-        p = p + self.stroke_emb(feats[..., 5].long().clamp(max=MAX_STROKES - 1))
+        if self.use_stroke_index:
+            p = p + self.stroke_emb(feats[..., 5].long().clamp(max=MAX_STROKES - 1))
+        if self.use_split_component:
+            p = p + self.split_comp_emb(feats[..., 14].long().clamp(0, 3))
         p = p + self.point_emb(feats[..., 6].long().clamp(max=POINTS_PER_STROKE - 1))
         p = p + self.type_emb.weight[2]
         k_idx = torch.arange(letters.shape[1], device=letters.device)

@@ -32,7 +32,7 @@ def batchify(examples: list[Example], augment: bool):
     n = max(len(e.features) for e in examples)
     k = max(len(e.code) for e in examples)
     b = len(examples)
-    feats = torch.zeros(b, n, 14)
+    feats = torch.zeros(b, n, examples[0].features.shape[1])
     pmask = torch.zeros(b, n, dtype=torch.bool)
     labels = torch.full((b, n), -100, dtype=torch.long)
     letters = torch.zeros(b, k, dtype=torch.long)
@@ -92,9 +92,13 @@ def load_models(paths) -> list:
         paths = [x for x in paths.split(",") if x]
     models = []
     for path in paths:
-        state = torch.load(path, map_location=DEVICE)
-        m = DecompositionModel().to(DEVICE)  # default size; all saved models use it
-        m.load_state_dict(state)
+        saved = torch.load(path, map_location=DEVICE)
+        if "config" in saved:  # {"config", "state"}; older files are a bare state dict
+            m = DecompositionModel(**saved["config"]).to(DEVICE)
+            m.load_state_dict(saved["state"])
+        else:
+            m = DecompositionModel().to(DEVICE)
+            m.load_state_dict(saved)
         models.append(m)
     return models
 
@@ -160,6 +164,8 @@ def main() -> None:
     ap.add_argument("--layers", type=int, default=4)
     ap.add_argument("--dropout", type=float, default=0.1)
     ap.add_argument("--tag", default="", help="suffix for model/report files")
+    ap.add_argument("--no-stroke-index", action="store_true", help="hide the absolute stroke number from the model")
+    ap.add_argument("--split-component", action="store_true", help="give the model each stroke's ':' component")
     ap.add_argument("--clean-only", action="store_true", help="train only on transfers flagged ok")
     ap.add_argument("--hard-weight", type=float, default=1.0, help="weight multiplier for out-of-order / two-run / split-stroke characters")
     args = ap.parse_args()
@@ -189,7 +195,9 @@ def main() -> None:
         print(f"hard examples x{args.hard_weight}: {len(hard)}/{len(train)}")
     print(f"train {len(train)} val {len(val)} test {len(test)} device {DEVICE}")
 
-    model = DecompositionModel(d=args.d, layers=args.layers, dropout=args.dropout).to(DEVICE)
+    model = DecompositionModel(
+        d=args.d, layers=args.layers, dropout=args.dropout, stroke_index=not args.no_stroke_index, split_component=args.split_component
+    ).to(DEVICE)
     opt = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=0.01)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=5e-4, total_steps=args.epochs * (len(train) // 32 + 1))
     for epoch in range(args.epochs):
@@ -260,7 +268,7 @@ def main() -> None:
     print(json.dumps(report, ensure_ascii=False, indent=2))
     report["args"] = vars(args)
     (OUT / f"train_report{args.tag}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2))
-    torch.save(model.state_dict(), OUT / f"model{args.tag}.pt")
+    torch.save({"config": model.config, "state": model.state_dict()}, OUT / f"model{args.tag}.pt")
 
 
 if __name__ == "__main__":

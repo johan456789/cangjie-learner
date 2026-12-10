@@ -12,7 +12,6 @@ import torch
 import cjdata
 import train
 from dataset import STRUCTURES, load_examples
-from model import DecompositionModel
 from structure_rules import hybrid_structure
 
 ap = argparse.ArgumentParser()
@@ -27,8 +26,7 @@ for line in open(cjdata.HERE / "out" / "own_transfer.jsonl", encoding="utf-8"):
     r = json.loads(line)
     own.setdefault(r["char"], r)
 examples = [e for e in load_examples(cjdata.HERE / "out" / "transfer.jsonl") if e.char in own and own[e.char]["code"] == e.code]
-model = DecompositionModel().to(train.DEVICE)
-model.load_state_dict(torch.load(args.model, map_location=train.DEVICE))
+model = train.load_models([args.model])[0]
 same = total = exact = s_ok = s_n = a_ok = 0
 for e, probs, s_pred in train.predict(model, examples, tta=args.tta):
     strokes = train.decode_strokes(probs, len(e.code))

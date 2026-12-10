@@ -7,20 +7,17 @@ reports char-exact accuracy per bucket.
 import json
 from collections import defaultdict
 
-import torch
 
 import cjdata
 import train
 from dataset import load_examples
-from model import DecompositionModel
 
 own = {}
 for line in open(cjdata.HERE / "out" / "own_transfer.jsonl", encoding="utf-8"):
     r = json.loads(line)
     own.setdefault(r["char"], r)
 examples = [e for e in load_examples(cjdata.HERE / "out" / "transfer.jsonl") if e.char in own and own[e.char]["code"] == e.code]
-model = DecompositionModel().to(train.DEVICE)
-model.load_state_dict(torch.load(cjdata.HERE / "out" / "model.pt", map_location=train.DEVICE))
+model = train.load_models([cjdata.HERE / "out" / "model.pt"])[0]
 
 buckets = defaultdict(lambda: [0, 0])
 for e, probs, _ in train.predict(model, examples):

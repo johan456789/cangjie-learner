@@ -226,14 +226,19 @@ def separation_features(glyph: cjdata.Glyph, size: int = 128) -> tuple[np.ndarra
 
 
 def point_features(glyph: cjdata.Glyph) -> np.ndarray:
-    """(strokes*P, 14) per median point:
+    """(strokes*P, 15) per median point:
     x, y, dx, dy, stroke length, stroke idx, point idx,
     top component (0 unknown), sub component, first/last stroke of top component, top IDS op,
-    gap after this stroke (prefix vs suffix), gap to previous stroke.
+    gap after this stroke (prefix vs suffix), gap to previous stroke,
+    ':' component id (0 none; see split_components).
     """
     parsed = parse_acjk(glyph.acjk, len(glyph.medians))
     op, comps = parsed if parsed else (0, [(0, 0)] * len(glyph.medians))
     gap_after, gap_prev = separation_features(glyph)
+    comp_of = {}
+    for ci, (_, idx) in enumerate(split_components(glyph.acjk, len(glyph.medians))[:3], 1):
+        for i in idx:
+            comp_of.setdefault(i, ci)
     rows = []
     for si, median in enumerate(glyph.medians[:MAX_STROKES]):
         pts = resample(median) / 1024.0
@@ -245,7 +250,7 @@ def point_features(glyph: cjdata.Glyph) -> np.ndarray:
         first = float(si == 0 or comps[si - 1][0] != top)
         last = float(si == len(comps) - 1 or comps[si + 1][0] != top)
         for pi, ((x, y), (dx, dy)) in enumerate(zip(pts, tangent)):
-            rows.append([x, y, dx, dy, length, si, pi, top, sub, first, last, op, gap_after[si], gap_prev[si]])
+            rows.append([x, y, dx, dy, length, si, pi, top, sub, first, last, op, gap_after[si], gap_prev[si], comp_of.get(si, 0)])
     return np.array(rows, dtype=np.float32)
 
 
