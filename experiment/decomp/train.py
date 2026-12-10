@@ -86,6 +86,36 @@ def predict(model, examples: list[Example], batch: int = 64, tta: int = 1):
     return results
 
 
+def load_models(paths) -> list:
+    """One model per path (a comma-separated string works too)."""
+    if isinstance(paths, str):
+        paths = [x for x in paths.split(",") if x]
+    models = []
+    for path in paths:
+        state = torch.load(path, map_location=DEVICE)
+        m = DecompositionModel().to(DEVICE)  # default size; all saved models use it
+        m.load_state_dict(state)
+        models.append(m)
+    return models
+
+
+def predict_many(models: list, examples: list[Example], batch: int = 64):
+    """predict() averaged over an ensemble: slot and structure probabilities are means."""
+    if len(models) == 1:
+        return predict(models[0], examples, batch)
+    runs, structs = [], []
+    for m in models:
+        runs.append(predict(m, examples, batch))
+        structs.append({e.char: last_structure_probs[e.char].copy() for e in examples})
+    out = []
+    for i, e in enumerate(examples):
+        probs = np.mean([r[i][1] for r in runs], axis=0)
+        s_probs = np.mean([st[e.char] for st in structs], axis=0)
+        last_structure_probs[e.char] = s_probs
+        out.append((e, probs, int(s_probs.argmax())))
+    return out
+
+
 def decode_strokes(point_probs: np.ndarray, n_keys: int, points_per_stroke: int = 8):
     """Per-stroke segments with the same DP used for transfer (every key gets a stroke)."""
     labels = point_probs.argmax(-1) - 1
@@ -109,15 +139,29 @@ def baseline_strokes(n_strokes: int, n_keys: int) -> list[int]:
     return [min(n_keys - 1, i * n_keys // n_strokes) for i in range(n_strokes)]
 
 
+def is_hard(e: Example) -> bool:
+    """Keys not in stroke order, a key with two runs, or a stroke split between keys."""
+    from decode import key_order
+
+    strokes = e.labels.reshape(-1, 8)
+    if any(len({int(x) for x in s if x >= 0}) > 1 for s in strokes):
+        return True
+    slots = [int(np.bincount(s + 1).argmax()) - 1 for s in strokes]
+    order = key_order(slots)
+    return order is None or order != tuple(range(len(order)))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--epochs", type=int, default=200)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--init-seed", type=int, default=None, help="weights/shuffle seed (default: --seed); the split always uses --seed")
     ap.add_argument("--d", type=int, default=128)
     ap.add_argument("--layers", type=int, default=4)
     ap.add_argument("--dropout", type=float, default=0.1)
     ap.add_argument("--tag", default="", help="suffix for model/report files")
     ap.add_argument("--clean-only", action="store_true", help="train only on transfers flagged ok")
+    ap.add_argument("--hard-weight", type=float, default=1.0, help="weight multiplier for out-of-order / two-run / split-stroke characters")
     args = ap.parse_args()
     random.seed(args.seed)
     torch.manual_seed(args.seed)
@@ -132,9 +176,17 @@ def main() -> None:
     random.shuffle(pool)
     n_val = max(1, len(pool) // 10)
     val, train = pool[:n_val], pool[n_val:]
+    if args.init_seed is not None:  # same split, different initialisation (ensembles)
+        random.seed(args.init_seed)
+        torch.manual_seed(args.init_seed)
     if args.clean_only:
         train = [e for e in train if e.weight == 1.0]
     test = [e for e in examples if e.char in test_chars and own_by_char[e.char]["code"] == e.code]
+    if args.hard_weight != 1.0:
+        hard = [e for e in train if is_hard(e)]
+        for e in hard:
+            e.weight *= args.hard_weight
+        print(f"hard examples x{args.hard_weight}: {len(hard)}/{len(train)}")
     print(f"train {len(train)} val {len(val)} test {len(test)} device {DEVICE}")
 
     model = DecompositionModel(d=args.d, layers=args.layers, dropout=args.dropout).to(DEVICE)
