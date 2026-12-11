@@ -490,12 +490,13 @@ def best(cands: list[Candidate], w: np.ndarray) -> Candidate | None:
     return cands[int(costs.argmin())]
 
 
-# Tuned by eval_general.py on silver val + the 268 own-label chars (5-model ensemble).
+# Tuned by eval_general.py on silver val + the 268 own-label chars with pipeline.ENSEMBLE
+# (3 models with ':' component features + 3 that also hide the stroke index).
 # Reported numbers are 2-fold CV (tune on val + half of test, score the other half),
 # segment exact on the 268 own-label chars:
 #   segment decoder (one in-order run per key)                 43-46%
-#   + key orders, second runs, splits                          57.1%
-#   + ':' components and shape-ranked two-run sets             57.8%
+#   this decoder, 6-model ensemble                             57.1%
+#     碼序相反 44%, 一碼兩段 26% (兩段 = ':' 部件 70%), 切筆 6%, 其他 68%
 # Splits stay off: on these labels the shape and model costs never favour them yet.
 OFF = 1e6  # a penalty that switches a feature off (inf would give 0·inf = nan)
-WEIGHTS = weights_vector(3.2, 3.2, 4.0, 1.0, 8.0, OFF, -2.0)
+WEIGHTS = weights_vector(3.2, 3.2, 4.0, 2.0, 4.0, OFF, -2.0, 1.0, 1.0)

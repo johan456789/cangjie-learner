@@ -44,8 +44,10 @@ def choose_code(char: str) -> str | None:
     return codes[0] if codes else None
 
 
-# Ensemble: all members share train.py's seed-0 split; see README 結果 v5.
-ENSEMBLE = ["model.pt", "model_v3_clean_s0.pt", "model_ens1.pt", "model_ens2.pt", "model_ens3.pt"]
+# Ensemble: all members share train.py's seed-0 split; see README 結果 v6.
+#   comp*  train.py --split-component --init-seed N
+#   both*  train.py --split-component --no-stroke-index --init-seed N
+ENSEMBLE = ["model_comp1.pt", "model_comp2.pt", "model_comp3.pt", "model_both1.pt", "model_both2.pt", "model_both3.pt"]
 
 
 def load_models() -> list:
