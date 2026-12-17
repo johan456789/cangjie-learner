@@ -584,11 +584,11 @@ hr {
 	color: #555;
 }
 
-/* Shade by the cell's share of presses for that row's expected key */
+/* Shade by log-scaled count, within each colour (see matrixShading.js) */
 #statsDialog .confusion-matrix td.matrix-correct,
 #statsDialog .confusion-matrix td.matrix-wrong {
 	--cell-color: var(--matrix-wrong);
-	background: color-mix(in oklab, var(--cell-color) calc(15% + var(--share) * 75%), white);
+	background: color-mix(in oklab, var(--cell-color) calc(15% + var(--shade) * 75%), white);
 	font-weight: 600;
 }
 

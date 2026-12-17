@@ -9,6 +9,7 @@ import {
   CANGJIE_KEYS,
 } from "../state/keystrokeLog.js";
 import { auxSvgUrl } from "./auxSvgSource.js";
+import { findMatrixMaxima, computeCellShade } from "./matrixShading.js";
 
 const MODE_ORDER = ["radical", "aux", "char"];
 
@@ -97,10 +98,11 @@ function renderMatrix(container, matrix, labels) {
     ),
   ]);
 
+  const maxima = findMatrixMaxima(matrix, CANGJIE_KEYS);
+
   // Every key gets a row, even without data, so the diagonal stays straight
   const bodyRows = CANGJIE_KEYS.map((expected) => {
     const row = matrix[expected];
-    const rowTotal = Object.values(row).reduce((sum, n) => sum + n, 0);
     return createElement("tr", {}, [
       createElement("th", {
         scope: "row",
@@ -110,11 +112,14 @@ function renderMatrix(container, matrix, labels) {
         const count = row[typed];
         const cell = createElement("td");
         if (count === 0) return cell;
-        const share = count / rowTotal;
         const isCorrect = typed === expected;
-        cell.style.setProperty("--share", share.toFixed(3));
+        const shade = computeCellShade(
+          count,
+          isCorrect ? maxima.correct : maxima.wrong,
+        );
+        cell.style.setProperty("--shade", shade.toFixed(3));
         // Dark shades need light text to stay readable
-        if (share > 0.55) cell.style.color = "white";
+        if (shade > 0.55) cell.style.color = "white";
         cell.classList.add(
           isCorrect ? CLASSES.matrixCorrect : CLASSES.matrixWrong,
         );
